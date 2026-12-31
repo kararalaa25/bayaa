@@ -16,7 +16,7 @@ export const who = (c: Row | null, t: (a: string, b: string) => string) =>
   c?.name ||
   (c?.username ? '@' + c.username : c?.ig_id === 'test' ? t('تجربتك', 'Your test') : t('زبون', 'Customer'));
 
-const NEED: Record<string, [string, string]> = {
+export const NEED: Record<string, [string, string]> = {
   handoff: ['يريد يحچي وي شخص', 'Wants a person'],
   error: ['ما كدر يوصله الرد', 'A reply could not be sent'],
   trial: ['الاشتراك منتهي، ينتظر ردك', 'Plan ended, waiting for you'],

@@ -16,7 +16,7 @@ export async function fromEnv(background?: AppEnv['background']) {
   // Fine for looking around online, but never let the simple rules talk to real Instagram customers.
   if (prod && !brain && e.IG_APP_ID)
     throw new Error('Set an AI key, such as ANTHROPIC_API_KEY, before connecting Instagram');
-  const baseUrl = (e.APP_URL ?? 'http://localhost:5173').replace(/\/$/, '');
+  const baseUrl = (e.APP_URL || 'http://localhost:5173').replace(/\/$/, '');
   const store = e.DATABASE_URL ? pgStore(e.DATABASE_URL) : new MemoryStore();
   let demoUser: string | undefined;
   if (!e.DATABASE_URL) {
@@ -29,7 +29,7 @@ export async function fromEnv(background?: AppEnv['background']) {
       ? {
           publicKey: e.VAPID_PUBLIC_KEY,
           privateKey: e.VAPID_PRIVATE_KEY,
-          subject: e.VAPID_SUBJECT || baseUrl,
+          subject: e.VAPID_SUBJECT || (baseUrl.startsWith('https') ? baseUrl : 'mailto:local@example.com'),
         }
       : null;
   return createApp({
@@ -49,7 +49,7 @@ export async function fromEnv(background?: AppEnv['background']) {
     demoUser,
     waitMs: 4000,
     cronSecret: e.CRON_SECRET,
-    secret: e.APP_SECRET ?? 'local-development-only',
+    secret: e.APP_SECRET || 'local-development-only',
     brain: brain ?? demoBrain,
     ig:
       e.IG_APP_ID && e.IG_APP_SECRET && e.IG_VERIFY_TOKEN

@@ -634,3 +634,18 @@ it('reads a pasted product list', () => {
   );
   assert.equal(parseRows('شال | 25000 | 3')[0].price, 25000);
 });
+
+it('starts on a new computer with a freshly made .env, where most lines are blank', async () => {
+  const { generateVAPIDKeys } = await import('web-push'),
+    v = generateVAPIDKeys(),
+    { fromEnv } = await import('../server/env.js');
+  const saved = { ...process.env };
+  for (const line of readFileSync('.env.example', 'utf8').matchAll(/^([A-Z_]+)=/gm))
+    process.env[line[1]] = '';
+  Object.assign(process.env, { VAPID_PUBLIC_KEY: v.publicKey, VAPID_PRIVATE_KEY: v.privateKey });
+  try {
+    assert.equal((await (await fromEnv()).request('/api/me')).status, 200);
+  } finally {
+    process.env = saved;
+  }
+});
