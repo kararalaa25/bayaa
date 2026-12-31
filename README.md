@@ -31,7 +31,7 @@ Free keys are for testing with made-up customers. Before a real shop connects, u
 
 ## Put it online
 1. **Database.** Any Postgres works: Neon from Vercel's Storage tab (sets `DATABASE_URL` for you) or Supabase. Each deployment creates or updates the tables, in a private `bayaa` schema.
-2. **Hosting.** Import the project in Vercel and add every variable from `.env.example`. The five-minute job in `vercel.json` needs a Pro plan.
+2. **Hosting.** Import the project in Vercel and add every variable from `.env.example`. The scheduled job in `vercel.json` needs a Pro plan.
 3. **Meta app** at developers.facebook.com, use case "Manage messaging and content on Instagram", API setup with Instagram login:
    - Redirect URL: `APP_URL/api/instagram/callback`
    - Webhook: `APP_URL/api/webhooks/instagram`, your `IG_VERIFY_TOKEN`, fields `messages`, `messaging_postbacks`, `comments`
@@ -57,7 +57,7 @@ Put your email in `ADMIN_EMAILS` and sign up with it: an **Admin** page appears 
 
 ## How it stays reliable
 - Each message is answered once, even if Instagram sends it twice or two arrive together, and in the order the customer sent them.
-- `vercel.json` runs a job every five minutes. It retries messages left without a reply (up to three times, then tells the owner), drafts follow-ups and renews Instagram tokens.
+- `vercel.json` runs a job every 30 minutes, which lets a free database sleep in between. With paying shops on a paid database, change it to `*/5 * * * *`. It retries messages left without a reply (up to three times, then tells the owner), drafts follow-ups and renews Instagram tokens.
 - `GET /api/health` checks the server and database: point an uptime monitor at it.
 
 ## Not built yet

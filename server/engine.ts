@@ -274,7 +274,7 @@ export function engine(env: Env) {
     return waiting.length;
   }
 
-  /** Every five minutes: draft follow-ups that still fit in the 24 hour window, renew tokens, tidy up. */
+  /** On a schedule: draft follow-ups that still fit in the 24 hour window, renew tokens, tidy up. */
   async function cron() {
     const t = now();
     const recovered = await recover();
