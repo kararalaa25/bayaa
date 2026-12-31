@@ -13,4 +13,10 @@ function Routes() {
   if (m === 'login' || m === 'signup' || m === 'forgot' || m === 'reset') return <Auth key={m} mode={m} />;
   return p === '/privacy' ? <Privacy /> : <Landing />;
 }
-export const App = () => <LangProvider><ToastProvider><Routes /></ToastProvider></LangProvider>;
+export const App = () => (
+  <LangProvider>
+    <ToastProvider>
+      <Routes />
+    </ToastProvider>
+  </LangProvider>
+);

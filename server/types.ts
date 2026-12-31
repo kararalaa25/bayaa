@@ -11,25 +11,65 @@ export const PLANS = {
 export type Plan = keyof typeof PLANS;
 export const TRIAL_DAYS = 7;
 /** When the shop's plan runs out. Null means no end date. */
-export const planEnd = (s: Row): number | null => s.paid_until ?? (s.plan === 'trial' ? s.created_at + TRIAL_DAYS * 864e5 : null);
-export const planOver = (s: Row, now: number) => { const e = planEnd(s); return !!s.suspended || (e !== null && now >= e); };
-export interface Notice { title: string; body: string; url: string; tag?: string }
+export const planEnd = (s: Row): number | null =>
+  s.paid_until ?? (s.plan === 'trial' ? s.created_at + TRIAL_DAYS * 864e5 : null);
+export const planOver = (s: Row, now: number) => {
+  const e = planEnd(s);
+  return !!s.suspended || (e !== null && now >= e);
+};
+export interface Notice {
+  title: string;
+  body: string;
+  url: string;
+  tag?: string;
+}
 
 export const GOVS: [string, string][] = [
-  ['بغداد', 'Baghdad'], ['البصرة', 'Basra'], ['نينوى', 'Nineveh'], ['أربيل', 'Erbil'], ['السليمانية', 'Sulaymaniyah'],
-  ['دهوك', 'Duhok'], ['حلبجة', 'Halabja'], ['كركوك', 'Kirkuk'], ['الأنبار', 'Anbar'], ['بابل', 'Babil'], ['كربلاء', 'Karbala'],
-  ['النجف', 'Najaf'], ['واسط', 'Wasit'], ['ميسان', 'Maysan'], ['ذي قار', 'Dhi Qar'], ['المثنى', 'Muthanna'],
-  ['القادسية', 'Qadisiyah'], ['ديالى', 'Diyala'], ['صلاح الدين', 'Salah al-Din'],
+  ['بغداد', 'Baghdad'],
+  ['البصرة', 'Basra'],
+  ['نينوى', 'Nineveh'],
+  ['أربيل', 'Erbil'],
+  ['السليمانية', 'Sulaymaniyah'],
+  ['دهوك', 'Duhok'],
+  ['حلبجة', 'Halabja'],
+  ['كركوك', 'Kirkuk'],
+  ['الأنبار', 'Anbar'],
+  ['بابل', 'Babil'],
+  ['كربلاء', 'Karbala'],
+  ['النجف', 'Najaf'],
+  ['واسط', 'Wasit'],
+  ['ميسان', 'Maysan'],
+  ['ذي قار', 'Dhi Qar'],
+  ['المثنى', 'Muthanna'],
+  ['القادسية', 'Qadisiyah'],
+  ['ديالى', 'Diyala'],
+  ['صلاح الدين', 'Salah al-Din'],
 ];
 
 export interface Info {
-  about?: string; address?: string; hours?: string; contact?: string; payment?: string;
-  returns?: string; warranty?: string; offers?: string;
+  about?: string;
+  address?: string;
+  hours?: string;
+  contact?: string;
+  payment?: string;
+  returns?: string;
+  warranty?: string;
+  offers?: string;
   /** governorate (Arabic name) -> fee in IQD. Missing means unknown, so the AI asks the owner. */
   delivery?: Record<string, number>;
   delivery_days?: string;
 }
-export const INFO_KEYS = ['about', 'address', 'hours', 'contact', 'payment', 'returns', 'warranty', 'offers', 'delivery_days'] as const;
+export const INFO_KEYS = [
+  'about',
+  'address',
+  'hours',
+  'contact',
+  'payment',
+  'returns',
+  'warranty',
+  'offers',
+  'delivery_days',
+] as const;
 
 export interface Decision {
   reply: string;
@@ -41,9 +81,17 @@ export interface Decision {
   handoff: boolean;
   order: {
     items: { product_id: string; variant: string | null; qty: number }[];
-    name: string | null; phone: string | null; governorate: string | null; address: string | null;
+    name: string | null;
+    phone: string | null;
+    governorate: string | null;
+    address: string | null;
     confirmed: boolean;
   } | null;
 }
-export interface BrainInput { system: string; history: { role: 'user' | 'assistant'; text: string; image?: string }[]; note?: string; ctx: Row }
+export interface BrainInput {
+  system: string;
+  history: { role: 'user' | 'assistant'; text: string; image?: string }[];
+  note?: string;
+  ctx: Row;
+}
 export type Brain = (input: BrainInput) => Promise<Decision>;

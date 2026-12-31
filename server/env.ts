@@ -9,22 +9,56 @@ import { seed } from './seed.js';
 export async function fromEnv(background?: AppEnv['background']) {
   const e = process.env;
   const prod = e.NODE_ENV === 'production' || !!e.VERCEL;
-  if (prod) for (const k of ['DATABASE_URL', 'APP_SECRET', 'APP_URL', 'CRON_SECRET']) if (!e[k]) throw new Error(`Set ${k}`);
+  if (prod)
+    for (const k of ['DATABASE_URL', 'APP_SECRET', 'APP_URL', 'CRON_SECRET'])
+      if (!e[k]) throw new Error(`Set ${k}`);
   const brain = brainFromEnv(e);
   // Fine for looking around online, but never let the simple rules talk to real Instagram customers.
-  if (prod && !brain && e.IG_APP_ID) throw new Error('Set an AI key, such as ANTHROPIC_API_KEY, before connecting Instagram');
+  if (prod && !brain && e.IG_APP_ID)
+    throw new Error('Set an AI key, such as ANTHROPIC_API_KEY, before connecting Instagram');
   const baseUrl = (e.APP_URL ?? 'http://localhost:5173').replace(/\/$/, '');
   const store = e.DATABASE_URL ? pgStore(e.DATABASE_URL) : new MemoryStore();
   let demoUser: string | undefined;
-  if (!e.DATABASE_URL) { demoUser = await seed(store); console.log('No DATABASE_URL: running on sample data in memory, signed in automatically.'); }
+  if (!e.DATABASE_URL) {
+    demoUser = await seed(store);
+    console.log('No DATABASE_URL: running on sample data in memory, signed in automatically.');
+  }
   if (!brain) console.log('No AI key: replies come from simple built-in rules.');
-  const vapid = e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY ? { publicKey: e.VAPID_PUBLIC_KEY, privateKey: e.VAPID_PRIVATE_KEY, subject: e.VAPID_SUBJECT || baseUrl } : null;
+  const vapid =
+    e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY
+      ? {
+          publicKey: e.VAPID_PUBLIC_KEY,
+          privateKey: e.VAPID_PRIVATE_KEY,
+          subject: e.VAPID_SUBJECT || baseUrl,
+        }
+      : null;
   return createApp({
-    notify: vapid ? pusher(store, vapid) : undefined, pushKey: vapid?.publicKey, contact: e.CONTACT_WHATSAPP || undefined,
+    notify: vapid ? pusher(store, vapid) : undefined,
+    pushKey: vapid?.publicKey,
+    contact: e.CONTACT_WHATSAPP || undefined,
     mail: e.RESEND_API_KEY && e.MAIL_FROM ? mailer(e.RESEND_API_KEY, e.MAIL_FROM) : undefined,
-    admins: demoUser ? ['demo@example.com'] : (e.ADMIN_EMAILS ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean),
-    store, baseUrl, background, demoUser, waitMs: 4000, cronSecret: e.CRON_SECRET, secret: e.APP_SECRET ?? 'local-development-only',
+    admins: demoUser
+      ? ['demo@example.com']
+      : (e.ADMIN_EMAILS ?? '')
+          .split(',')
+          .map(x => x.trim().toLowerCase())
+          .filter(Boolean),
+    store,
+    baseUrl,
+    background,
+    demoUser,
+    waitMs: 4000,
+    cronSecret: e.CRON_SECRET,
+    secret: e.APP_SECRET ?? 'local-development-only',
     brain: brain ?? demoBrain,
-    ig: e.IG_APP_ID && e.IG_APP_SECRET && e.IG_VERIFY_TOKEN ? instagram({ appId: e.IG_APP_ID, appSecret: e.IG_APP_SECRET, verifyToken: e.IG_VERIFY_TOKEN, redirectUri: `${baseUrl}/api/instagram/callback` }) : undefined,
+    ig:
+      e.IG_APP_ID && e.IG_APP_SECRET && e.IG_VERIFY_TOKEN
+        ? instagram({
+            appId: e.IG_APP_ID,
+            appSecret: e.IG_APP_SECRET,
+            verifyToken: e.IG_VERIFY_TOKEN,
+            redirectUri: `${baseUrl}/api/instagram/callback`,
+          })
+        : undefined,
   });
 }
