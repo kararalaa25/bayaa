@@ -4,8 +4,11 @@ import type { Row } from './types.js';
 
 const JSON_COLS = new Set(['info', 'aliases', 'variants', 'draft', 'items', 'sub']);
 
+/** Neon adds options to its address that this driver would pass on and the server would refuse. */
+export function cleanUrl(url: string) { const u = new URL(url); u.searchParams.delete('channel_binding'); return u.toString(); }
+
 export function pgStore(url: string): Store & { end(): Promise<void> } {
-  const sql = postgres(url, {
+  const sql = postgres(cleanUrl(url), {
     max: 5, idle_timeout: 20, prepare: false, // works through Supabase's transaction pooler
     types: { big: { to: 20, from: [20], serialize: String, parse: Number } } as any,
   });

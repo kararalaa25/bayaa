@@ -30,7 +30,7 @@ It must be open while you test. The Mac app is expected at `http://127.0.0.1:314
 Free keys are for testing with made-up customers. Before a real shop connects, use a paid key: free tiers may use the chats for training, and some (NVIDIA) do not allow production use.
 
 ## Put it online
-1. **Database.** Create a Supabase project. Copy `.env.example` to `.env`, fill in `DATABASE_URL`, run `npm run migrate`. Tables sit in a private `bayaa` schema.
+1. **Database.** Any Postgres works: Neon from Vercel's Storage tab (sets `DATABASE_URL` for you) or Supabase. Each deployment creates or updates the tables, in a private `bayaa` schema.
 2. **Hosting.** Import the project in Vercel and add every variable from `.env.example`. The five-minute job in `vercel.json` needs a Pro plan.
 3. **Meta app** at developers.facebook.com, use case "Manage messaging and content on Instagram", API setup with Instagram login:
    - Redirect URL: `APP_URL/api/instagram/callback`
@@ -59,7 +59,6 @@ Put your email in `ADMIN_EMAILS` and sign up with it: an **Admin** page appears 
 - Each message is answered once, even if Instagram sends it twice or two arrive together, and in the order the customer sent them.
 - `vercel.json` runs a job every five minutes. It retries messages left without a reply (up to three times, then tells the owner), drafts follow-ups and renews Instagram tokens.
 - `GET /api/health` checks the server and database: point an uptime monitor at it.
-- After an update, run `npm run migrate` again. It only adds what is missing.
 
 ## Not built yet
 Card or wallet payments (you confirm payments on the Admin page), WhatsApp, voice messages (passed to the owner), stock per size or colour.
