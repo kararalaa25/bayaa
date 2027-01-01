@@ -49,7 +49,7 @@ export async function fromEnv(
     baseUrl,
     background,
     demoUser,
-    waitMs: 4000,
+    waitMs: 1500,
     cronSecret: e.CRON_SECRET,
     secret: e.APP_SECRET || 'local-development-only',
     brain: brain ?? demoBrain,

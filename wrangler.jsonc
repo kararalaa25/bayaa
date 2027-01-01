@@ -22,6 +22,9 @@
       "/api/*"
     ]
   },
+  "placement": {
+    "mode": "smart"
+  },
   "triggers": {
     "crons": [
       "*/30 * * * *"
