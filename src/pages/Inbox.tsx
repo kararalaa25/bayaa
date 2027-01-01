@@ -108,13 +108,19 @@ export function Inbox({ id }: { id?: string }) {
                 id="reply"
                 value={text}
                 onChange={e => setText(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
                 placeholder={
                   closed
                     ? t(
                         'مرت 24 ساعة على آخر رسالة، قد يرفض إنستغرام الرد',
                         'Over 24 hours since their last message; Instagram may refuse',
                       )
-                    : t('اكتب ردك، ويتوقف الرد الآلي هنا', 'Reply yourself; the AI pauses here')
+                    : t('اكتب ردك هنا… (Enter للإرسال)', 'Write your reply… (Enter to send)')
                 }
                 aria-label={t('ردك', 'Your reply')}
               />

@@ -530,7 +530,7 @@ export function createApp(env: AppEnv) {
     if (!v || !text) return fail(c, 'missing', 404);
     const r = await eng.deliver(v, text, 'owner');
     if (!r.ok) return fail(c, r.error!);
-    await store.update('conversations', { id: v.id }, { ai_on: false, need: null, unread: false });
+    await store.update('conversations', { id: v.id }, { ai_on: true, need: null, unread: false });
     return c.json({ ok: true });
   });
   app.patch('/api/conversations/:id', async c => {
