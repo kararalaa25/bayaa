@@ -1,7 +1,7 @@
 /** Sales and conversation numbers. */
 import { useState, type ReactNode } from 'react';
 import { GOVS, type Row } from '../../server/types';
-import { useT, useData, num, Money, Loading, Empty } from '../lib';
+import { useT, useData, num, Money, Loading, Empty, Link } from '../lib';
 import { Head } from '../components/common';
 
 export function Insights() {
@@ -27,7 +27,8 @@ export function Insights() {
   const max = Math.max(1, ...d.series.map((x: Row) => x.revenue)),
     diff = d.revenue_before ? Math.round((100 * (d.revenue - d.revenue_before)) / d.revenue_before) : null;
   const peak = d.hours.indexOf(Math.max(...d.hours)),
-    any = d.hours.some((x: number) => x);
+    any = d.hours.some((x: number) => x),
+    conv = d.funnel.chats > 0 ? Math.round((100 * d.funnel.accepted) / d.funnel.chats) : 0;
   const Bars = ({ rows }: { rows: [string, number, ReactNode][] }) => (
     <ul className="bars">
       {rows.map(([n, v, l]) => (
@@ -45,6 +46,44 @@ export function Insights() {
     <>
       <Head title={t('الأرقام', 'Insights')}>{tabs}</Head>
       <div className="stack" style={{ gap: 20 }}>
+        <section className="card coach">
+          <div>
+            <h2>{t('ملخص الأداء', 'Performance snapshot')}</h2>
+            <p className="mute">
+              {d.funnel.chats === 0
+                ? t(
+                    'بس تبدي المحادثات، هنا يطلع لك ملخص واضح.',
+                    'Once chats start, your snapshot appears here.',
+                  )
+                : d.unknown > 0
+                  ? t(
+                      `أكو ${d.unknown} سؤال ما عرف جوابه — جاوبها مرة وتزيد مبيعاتك.`,
+                      `${d.unknown} unanswered questions — answer them once to boost sales.`,
+                    )
+                  : t(
+                      'الردود ماشية تمام وماكو أسئلة معلّقة.',
+                      'Replies are running smoothly with no open questions.',
+                    )}
+            </p>
+          </div>
+          <div className="row" style={{ gap: 18 }}>
+            <div>
+              <b className="kpi">{conv}%</b>
+              <small className="mute">{t('نسبة التحويل', 'Conversion')}</small>
+            </div>
+            {d.ai_share !== null && (
+              <div>
+                <b className="kpi">{d.ai_share}%</b>
+                <small className="mute">{t('رد آلي', 'AI handled')}</small>
+              </div>
+            )}
+            {d.unknown > 0 && (
+              <Link to="/app/brain" className="btn primary">
+                {t('علّم بيّاع', 'Teach Bayaa')}
+              </Link>
+            )}
+          </div>
+        </section>
         <section className="card">
           <header>
             <div>

@@ -199,6 +199,9 @@ function Setup({ steps }: { steps: [string, string, string][] }) {
         <h2>{t('تجهيز المتجر', 'Shop setup')}</h2>
         <span className="mute">{t(`${n} من ${steps.length}`, `${n} of ${steps.length}`)}</span>
       </header>
+      <div className="meter setup-bar" aria-hidden>
+        <i style={{ width: (100 * n) / steps.length + '%' }} />
+      </div>
       <ul className="setup">
         {steps.map(([k, label, to]) => (
           <li key={k} className={me.setup[k] ? 'ok' : ''}>

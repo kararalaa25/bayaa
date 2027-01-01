@@ -1,5 +1,5 @@
 /** The dashboard frame: menu, AI switch, and which page to show. */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BRAND, type Row } from '../server/types';
 import { api, go, usePath, Link, I, useT, LangSwitch, useAct, useData, Me, Loading, Switch } from './lib';
 import { usageText } from './components/common';
@@ -28,7 +28,20 @@ export function Dash() {
     { t } = useT(),
     { data: me, error, load } = useData<Row>('/me', 20000),
     today = useData<Row>(me ? '/today' : null, 8000),
-    act = useAct();
+    act = useAct(),
+    [hideBars, setHideBars] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < 40) setHideBars(false);
+      else if (y > last + 6) setHideBars(true);
+      else if (y < last - 6) setHideBars(false);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   useEffect(() => {
     if (error === 'auth') go('/login');
   }, [error]);
@@ -62,7 +75,7 @@ export function Dash() {
         },
       }}
     >
-      <div className="topbar">
+      <div className={'topbar' + (hideBars ? ' hide' : '')}>
         <Link to="/app" className="logo">
           {t(BRAND.ar, BRAND.en)}
         </Link>
@@ -70,7 +83,7 @@ export function Dash() {
         <LangSwitch />
       </div>
       <div className="app">
-        <aside className="side">
+        <aside className={'side' + (hideBars ? ' hide' : '')}>
           <Link to="/app" className="logo">
             {t(BRAND.ar, BRAND.en)}
           </Link>
