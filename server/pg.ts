@@ -5,7 +5,8 @@ import type { Row } from './types.js';
 const JSON_COLS = new Set(['info', 'aliases', 'variants', 'draft', 'items', 'sub']);
 
 export function pgStore(url: string): Store & { end(): Promise<void> } {
-  const sql = postgres(url, {
+  const cleanUrl = url.replace(/([?&])channel_binding=require(&|$)/, (_, a, b) => (b ? a : ''));
+  const sql = postgres(cleanUrl, {
     max: 5,
     idle_timeout: 20,
     prepare: false, // works through Supabase's transaction pooler
