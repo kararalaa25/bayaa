@@ -65,6 +65,11 @@ export function Today({ data: d, error }: { data: Row | null; error: string }) {
       ['returns', t('اكتب سياسة الاستبدال', 'Add your returns policy'), '/app/brain'],
       ['test', t('جرّبه كأنك زبون', 'Test it as a customer'), '/app/try'],
       ['instagram', t('اربط إنستغرام', 'Connect Instagram'), '/app/settings'],
+      [
+        'whatsapp',
+        t('أضف رقم واتساب لإشعارات الطلبات', 'Add WhatsApp number for order alerts'),
+        '/app/settings',
+      ],
     ];
   const left = steps.filter(x => !s[x[0]]),
     clear = !d.orders.length && !d.needs.length && !d.questions.length && !d.followups.length;

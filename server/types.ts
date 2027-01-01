@@ -58,6 +58,8 @@ export interface Info {
   /** governorate (Arabic name) -> fee in IQD. Missing means unknown, so the AI asks the owner. */
   delivery?: Record<string, number>;
   delivery_days?: string;
+  /** Optional custom instructions from the shop owner on how the AI should reply. */
+  instructions?: string;
 }
 export const INFO_KEYS = [
   'about',
@@ -69,6 +71,7 @@ export const INFO_KEYS = [
   'warranty',
   'offers',
   'delivery_days',
+  'instructions',
 ] as const;
 
 export interface Decision {

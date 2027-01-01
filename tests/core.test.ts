@@ -739,3 +739,55 @@ it('supports Meta Unified login when configId is set', async () => {
   const ref = await ig.refresh('suat-token');
   assert.equal(ref.token, 'suat-token');
 });
+
+it('sends Meta WhatsApp template for order alerts when orderTemplate is configured', async () => {
+  const { whatsapp } = await import('../server/whatsapp.js');
+  const sent: any[] = [];
+  const wa = whatsapp({
+    token: 't',
+    phoneId: 'p1',
+    appSecret: 's',
+    verifyToken: 'v',
+    orderTemplate: 'bayaa_new_order',
+    f: async (_url, init) => {
+      sent.push(JSON.parse(String(init?.body ?? '{}')));
+      return Response.json({ messages: [{ id: 'wamid.1' }] });
+    },
+  });
+  const ok = await wa.sendOrder('07701234567', {
+    id: 'ord-9',
+    num: 9,
+    name: 'علي',
+    phone: '07701234567',
+    governorate: 'بغداد',
+    address: 'الكرادة',
+    items: [{ name: 'عطر عود', qty: 1 }],
+    total: 55000,
+  });
+  assert.equal(ok, true);
+  assert.equal(sent[0].type, 'template');
+  assert.equal(sent[0].template.name, 'bayaa_new_order');
+  assert.equal(sent[0].template.components[1].parameters[0].payload, 'accept:ord-9');
+  assert.equal(sent[0].template.components[2].parameters[0].payload, 'reject:ord-9');
+});
+
+it('normalises multiple WhatsApp numbers and sends team alerts via template', async () => {
+  const { normWaPhones, whatsapp } = await import('../server/whatsapp.js');
+  assert.deepEqual(normWaPhones('07701234567، 07801234567, 07701234567'), ['9647701234567', '9647801234567']);
+  const sent: any[] = [];
+  const wa = whatsapp({
+    token: 't',
+    phoneId: 'p1',
+    appSecret: 's',
+    verifyToken: 'v',
+    alertTemplate: 'bayaa_team_alert',
+    f: async (_url, init) => {
+      sent.push(JSON.parse(String(init?.body ?? '{}')));
+      return Response.json({ messages: [{ id: 'wamid.2' }] });
+    },
+  });
+  assert.equal(await wa.sendAlert('07801234567', 'زبون يحتاج رد من الفريق', 'علي: وصلني قياس غلط'), true);
+  assert.equal(sent[0].type, 'template');
+  assert.equal(sent[0].template.name, 'bayaa_team_alert');
+  assert.equal(sent[0].template.components[0].parameters[0].text, 'زبون يحتاج رد من الفريق');
+});

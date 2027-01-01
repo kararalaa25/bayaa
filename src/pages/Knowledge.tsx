@@ -37,6 +37,41 @@ export function Knowledge() {
             const f = Object.fromEntries(new FormData(e.currentTarget));
             if (
               await act(
+                () => api('/shop', 'PATCH', { info: { instructions: f.instructions } }),
+                t('انحفظ. الرد الجاي يلتزم بيها.', 'Saved. The next reply will follow this.'),
+              )
+            )
+              reload();
+          }}
+        >
+          <h2>{t('تعلم منها', 'Teach it')}</h2>
+          <p className="hint">
+            {t(
+              'خانة اختيارية تكتب بيها طريقتك الخاصة بالرد وأي قواعد تحب بيّاع يلتزم بيها مع زبائنك.',
+              'Optional custom rules for how Bayaa replies and talks to your customers.',
+            )}
+          </p>
+          <textarea
+            name="instructions"
+            rows={4}
+            defaultValue={i.instructions ?? ''}
+            placeholder={t(
+              'مثلاً: بأول رسالة لا تذكر سعر التوصيل، اذكره بس وقت تثبيت الطلب. رحّب بالزبون باسم المتجر، واكتب بلهجة هادئة ومختصرة...',
+              'Example: Do not mention the delivery fee in the first message — only mention it when confirming the order. Greet customers warmly...',
+            )}
+            aria-label={t('تعلم منها', 'Teach it')}
+          />
+          <button className="primary" style={{ justifySelf: 'start' }} disabled={!owner}>
+            {t('حفظ التوجيهات', 'Save instructions')}
+          </button>
+        </form>
+        <form
+          className="card form"
+          onSubmit={async e => {
+            e.preventDefault();
+            const f = Object.fromEntries(new FormData(e.currentTarget));
+            if (
+              await act(
                 () => api('/shop', 'PATCH', { info: { ...f, delivery: fees } }),
                 t('انحفظ. الرد الجاي يعتمد عليه.', 'Saved. The next reply will use it.'),
               )

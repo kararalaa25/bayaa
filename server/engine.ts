@@ -1,7 +1,7 @@
 import { buildSystem, coerce, priceOrder, review } from './agent.js';
 import { open, seal } from './crypto.js';
 import { splitText, type Instagram } from './instagram.js';
-import type { WhatsApp } from './whatsapp.js';
+import { normWaPhones, type WhatsApp } from './whatsapp.js';
 import { uid, type Store } from './store.js';
 import { PLANS, planOver, type Brain, type Decision, type Notice, type Plan, type Row } from './types.js';
 
@@ -365,6 +365,23 @@ export function engine(env: Env) {
     }
     if (patch.need) patch.unread = true;
     await store.update('conversations', { id: convId }, patch);
+    if ((d.handoff || d.unanswered) && conv.channel !== 'test' && env.wa) {
+      const phones = normWaPhones(shop.owner_phone);
+      if (phones.length) {
+        const waCh = await store.get('wa_channels', { shop_id: shop.id });
+        const creds = waCh
+          ? { phoneId: waCh.phone_id, token: await open(env.secret, waCh.token_enc) }
+          : undefined;
+        const who = customer?.name || (customer?.username ? '@' + customer.username : 'زبون');
+        const title = d.handoff ? 'زبون يحتاج رد من الفريق' : 'سؤال ما عرف بيّاع جوابه';
+        const body = `${who}: ${d.unanswered || history.at(-1)?.text || ''}`.trim();
+        await Promise.allSettled(
+          phones.map(p =>
+            env.wa!.sendAlert(p, title, body, creds).catch(e => console.error('wa alert', e.message)),
+          ),
+        );
+      }
+    }
     const sent = await deliver(fresh, d.reply, 'ai');
     if (sent.error === 'send') {
       await store.update('conversations', { id: convId }, { answered_id: '' });
@@ -427,14 +444,19 @@ export function engine(env: Env) {
       url: '/app',
       tag: 'order-' + num,
     });
-    if (order && conv.channel !== 'test' && env.wa && shop.owner_phone) {
-      const waCh = await store.get('wa_channels', { shop_id: shop.id });
-      const creds = waCh
-        ? { phoneId: waCh.phone_id, token: await open(env.secret, waCh.token_enc) }
-        : undefined;
-      await env.wa
-        .sendOrder(shop.owner_phone, order, creds)
-        .catch(e => console.error('whatsapp notify', e.message));
+    if (order && conv.channel !== 'test' && env.wa) {
+      const phones = normWaPhones(shop.owner_phone);
+      if (phones.length) {
+        const waCh = await store.get('wa_channels', { shop_id: shop.id });
+        const creds = waCh
+          ? { phoneId: waCh.phone_id, token: await open(env.secret, waCh.token_enc) }
+          : undefined;
+        await Promise.allSettled(
+          phones.map(p =>
+            env.wa!.sendOrder(p, order, creds).catch(e => console.error('whatsapp notify', e.message)),
+          ),
+        );
+      }
     }
     return order;
   }

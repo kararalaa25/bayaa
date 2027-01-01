@@ -300,13 +300,19 @@ export function Settings() {
               <input name="name" defaultValue={s.name} />
             </label>
             <label>
-              {t('رقم واتساب لإشعارات الطلبات', 'WhatsApp number for order alerts')}
+              {t('أرقام واتساب لإشعارات الطلبات والفريق', 'WhatsApp numbers for order & team alerts')}
               <input
                 name="owner_phone"
                 dir="ltr"
-                placeholder="07701234567"
+                placeholder="07701234567, 07801234567"
                 defaultValue={s.owner_phone ?? ''}
               />
+              <small>
+                {t(
+                  'تگدر تضيف لحد 5 أرقام (رقمك وأرقام الموظفين)، افصل بينهم بفاصلة.',
+                  'Add up to 5 numbers (yours and staff), separated by commas.',
+                )}
+              </small>
             </label>
             <button style={{ alignSelf: 'start' }} disabled={!owner}>
               {t('حفظ', 'Save')}

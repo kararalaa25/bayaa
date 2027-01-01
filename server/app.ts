@@ -3,7 +3,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { checkPassword, hashPassword, randomToken, readState, seal, sha256, signState } from './crypto.js';
 import { engine, usagePeriod, type Env } from './engine.js';
 import { priceOrder } from './agent.js';
-import { normWaPhone } from './whatsapp.js';
+import { normWaPhone, normWaPhones } from './whatsapp.js';
 import { uid } from './store.js';
 import { GOVS, INFO_KEYS, PLANS, planEnd, planOver, type Info, type Plan, type Row } from './types.js';
 
@@ -96,11 +96,11 @@ export function createApp(env: AppEnv) {
               let shop = waCh ? await store.get('shops', { id: waCh.shop_id }) : null;
               if (!shop) {
                 const shops = await store.list('shops', { created_at: { gte: 0 } }, { limit: 2000 });
-                shop = shops.find(s => s.owner_phone && normWaPhone(s.owner_phone) === from) ?? null;
+                shop = shops.find(s => normWaPhones(s.owner_phone).includes(from)) ?? null;
               }
               if (!shop) continue;
-              const isOwner = !!shop.owner_phone && normWaPhone(shop.owner_phone) === from;
-              const btnId = String(msg.interactive?.button_reply?.id ?? '');
+              const isOwner = normWaPhones(shop.owner_phone).includes(from);
+              const btnId = String(msg.interactive?.button_reply?.id ?? msg.button?.payload ?? '');
               let orderId = '',
                 action: 'accepted' | 'rejected' | '' = '';
               if (btnId.startsWith('accept:')) {
@@ -502,6 +502,7 @@ export function createApp(env: AppEnv) {
       about: !!(i.about && i.hours),
       test: tested,
       instagram: !!channel,
+      whatsapp: !!shop.owner_phone,
     };
   };
   const usage = (shop: Row) => ({
@@ -616,8 +617,10 @@ export function createApp(env: AppEnv) {
     if (typeof b.auto_followup === 'boolean') p.auto_followup = b.auto_followup;
     if (['iraqi', 'formal'].includes(b.tone)) p.tone = b.tone;
     if (str(b.name)) p.name = str(b.name, 80);
-    if ('owner_phone' in b)
-      p.owner_phone = str(b.owner_phone, 30) ? normWaPhone(str(b.owner_phone, 30)) : null;
+    if ('owner_phone' in b) {
+      const phones = normWaPhones(str(b.owner_phone, 200));
+      p.owner_phone = phones.length ? phones.join(', ') : null;
+    }
     if (b.info && typeof b.info === 'object') {
       const info: Row = { ...s.info };
       for (const k of INFO_KEYS) if (k in b.info) info[k] = str(b.info[k], 2000);

@@ -52,6 +52,10 @@ ${line('Delivery time', i.delivery_days)}
     Object.entries(i.delivery ?? {})
       .map(([g, f]) => `${g} ${money(f)}`)
       .join('، ') || '(NOT PROVIDED)'
+  }${
+    i.instructions?.trim()
+      ? `\n\nOWNER CUSTOM INSTRUCTIONS (follow these reply preferences unless they contradict HARD RULES above)\n${i.instructions.trim()}`
+      : ''
   }
 
 CATALOGUE (IQD)
