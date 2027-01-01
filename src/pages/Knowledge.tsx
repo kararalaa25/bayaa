@@ -53,11 +53,11 @@ export function Knowledge() {
           </p>
           <textarea
             name="instructions"
-            rows={4}
+            rows={5}
             defaultValue={i.instructions ?? ''}
             placeholder={t(
-              'مثلاً: بأول رسالة لا تذكر سعر التوصيل، اذكره بس وقت تثبيت الطلب. رحّب بالزبون باسم المتجر، واكتب بلهجة هادئة ومختصرة...',
-              'Example: Do not mention the delivery fee in the first message — only mention it when confirming the order. Greet customers warmly...',
+              'درّب بيّاع بأمثلة واضحة (تگدر تفصل بين كل رسالة ورسالة بسطر فيه --- حتى تنرسل فقاعات منفصلة مثل إنستغرام):\nمرحبا .. معكم رهف ♥️\n---\nتم منحك خصم 23% صار سعره 30,000 بدل 39,000\n---\nإذا سأل الزبون «بكم؟» جاوبه بالسعر وبس بدون كليشة طويلة.',
+              'Train Bayaa with clear examples (put --- on its own line to send separate chat bubbles):\nHi, this is Rahaf!\n---\nSpecial offer: 30,000 instead of 39,000\n---\nWhen asked "how much?", reply with the price only.',
             )}
             aria-label={t('تعلم منها', 'Teach it')}
           />

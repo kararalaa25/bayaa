@@ -81,7 +81,14 @@ export function engine(env: Env) {
     if (isIg && (!ch || !env.ig)) return { ok: false, error: 'disconnected' };
     if (isWa && (!waCh || !env.wa)) return { ok: false, error: 'disconnected' };
     const customer = live ? await store.get('customers', { id: conv.customer_id }) : null;
-    const parts = live && !card ? splitText(text) : [text];
+    const bubbles = text
+      .split(/\r?\n\s*-{3,}\s*\r?\n/)
+      .map(s => s.trim())
+      .filter(Boolean)
+      .slice(0, 4);
+    const parts = card
+      ? [text]
+      : (bubbles.length ? bubbles : [text]).flatMap(b => (live ? splitText(b) : [b]));
     for (const part of parts) {
       const id = uid();
       await store.insert('messages', {
@@ -131,7 +138,7 @@ export function engine(env: Env) {
     await store.update(
       'conversations',
       { id: conv.id },
-      { last_at: now(), last_text: text.slice(0, 140), last_by: sender },
+      { last_at: now(), last_text: (parts.at(-1) ?? text).slice(0, 140), last_by: sender },
     );
     return { ok: true };
   }

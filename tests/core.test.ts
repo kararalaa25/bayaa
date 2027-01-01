@@ -348,6 +348,17 @@ for (const [name, make] of stores)
       assert.ok(imgMsg);
       assert.equal(imgMsg.message.attachment.payload.url, 'http://localhost:5173' + up.data.url);
     });
+    it('splits AI replies separated by --- into separate Instagram bubbles', async () => {
+      brain = async () =>
+        coerce({
+          reply: 'مرحبا .. معكم رهف ♥️\n---\nتم منحك خصم 23%\n---\nعرض خاص: تيستر مجاني',
+        });
+      const before = sent.length;
+      await dm('مرحبا', 'U1');
+      brain = demoBrain;
+      const out = sent.slice(before).map(m => m.message?.text);
+      assert.deepEqual(out, ['مرحبا .. معكم رهف ♥️', 'تم منحك خصم 23%', 'عرض خاص: تيستر مجاني']);
+    });
     it('ignores a repeated delivery, and counts a customer once', async () => {
       const n = sent.length,
         ev = {
