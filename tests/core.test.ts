@@ -320,6 +320,8 @@ for (const [name, make] of stores)
       assert.deepEqual(rs.map(r => r.status).sort(), [200, 409]);
       assert.equal((await call('a', 'GET', '/api/products')).data[0].stock, 0);
       assert.equal(sent.length, n + 1);
+      assert.equal(sent.at(-1)!.message.attachment?.payload?.template_type, 'generic');
+      assert.match(sent.at(-1)!.message.attachment?.payload?.elements?.[0]?.title ?? '', /تم تثبيت طلبك/);
       await call('a', 'POST', `/api/orders/${o.id}/move`, { status: 'returned' });
       assert.equal((await call('a', 'GET', '/api/products')).data[0].stock, 1);
     });

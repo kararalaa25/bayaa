@@ -163,6 +163,32 @@ export function instagram(c: IgConfig) {
         message: { text },
         ...(human ? { messaging_type: 'MESSAGE_TAG', tag: 'HUMAN_AGENT' } : {}),
       }),
+    sendCard: (
+      token: string,
+      igId: string,
+      to: string,
+      card: { title: string; subtitle: string; image_url?: string },
+      human = false,
+    ) =>
+      post(token, `${igId}/messages`, {
+        recipient: { id: to },
+        message: {
+          attachment: {
+            type: 'template',
+            payload: {
+              template_type: 'generic',
+              elements: [
+                {
+                  title: card.title.slice(0, 80),
+                  subtitle: card.subtitle.slice(0, 80),
+                  ...(card.image_url ? { image_url: card.image_url } : {}),
+                },
+              ],
+            },
+          },
+        },
+        ...(human ? { messaging_type: 'MESSAGE_TAG', tag: 'HUMAN_AGENT' } : {}),
+      }),
     privateReply: (token: string, igId: string, commentId: string, text: string) =>
       post(token, `${igId}/messages`, { recipient: { comment_id: commentId }, message: { text } }),
     replyComment: (token: string, commentId: string, text: string) =>

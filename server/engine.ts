@@ -64,6 +64,7 @@ export function engine(env: Env) {
     conv: Row,
     text: string,
     sender: 'ai' | 'owner',
+    card?: { title: string; subtitle: string },
   ): Promise<{ ok: boolean; error?: string }> {
     const age = now() - conv.last_in_at;
     const isIg = conv.channel === 'instagram';
@@ -75,7 +76,8 @@ export function engine(env: Env) {
     if (isIg && (!ch || !env.ig)) return { ok: false, error: 'disconnected' };
     if (isWa && (!waCh || !env.wa)) return { ok: false, error: 'disconnected' };
     const customer = live ? await store.get('customers', { id: conv.customer_id }) : null;
-    for (const part of live ? splitText(text) : [text]) {
+    const parts = live && !card ? splitText(text) : [text];
+    for (const part of parts) {
       const id = uid();
       await store.insert('messages', {
         id,
@@ -88,13 +90,17 @@ export function engine(env: Env) {
       });
       if (isIg) {
         try {
-          const r = await env.ig!.send(
-            await open(env.secret, ch!.token_enc),
-            ch!.ig_id,
-            customer!.ig_id,
-            part,
-            age > WINDOW,
-          );
+          const token = await open(env.secret, ch!.token_enc);
+          let r: Row;
+          if (card) {
+            try {
+              r = await env.ig!.sendCard(token, ch!.ig_id, customer!.ig_id, card, age > WINDOW);
+            } catch {
+              r = await env.ig!.send(token, ch!.ig_id, customer!.ig_id, part, age > WINDOW);
+            }
+          } else {
+            r = await env.ig!.send(token, ch!.ig_id, customer!.ig_id, part, age > WINDOW);
+          }
           await store.update('messages', { id }, { status: 'ok', mid: r.message_id ?? null });
         } catch (e: any) {
           await store.update('messages', { id }, { status: 'failed' });
@@ -389,7 +395,19 @@ export function engine(env: Env) {
   const orderNote: Record<string, (o: Row, reason: string) => string> = {
     accepted: o =>
       `تم تأكيد طلبك رقم ${o.num} 🌷 المجموع ${o.total.toLocaleString('en-US')} دينار مع التوصيل، ونتواصل وياك على ${o.phone}.`,
+    shipped: o =>
+      `تم شحن طلبك رقم ${o.num} 🚚 المجموع ${o.total.toLocaleString('en-US')} دينار مع التوصيل، المندوب يتواصل وياك قريباً.`,
     rejected: (o, why) => `نعتذر منك، ما نكدر نكمل طلبك رقم ${o.num}${why ? `: ${why}` : ' حالياً'}.`,
+  };
+  const orderCard: Record<string, (o: Row) => { title: string; subtitle: string }> = {
+    accepted: o => ({
+      title: `تم تثبيت طلبك رقم #${o.num}`,
+      subtitle: `${(o.items ?? []).map((i: Row) => i.name).join('، ') || 'طلبك'} • ${o.total.toLocaleString('en-US')} د.ع`,
+    }),
+    shipped: o => ({
+      title: `تم شحن طلبك رقم #${o.num}`,
+      subtitle: `${o.total.toLocaleString('en-US')} د.ع • ${o.gov || o.address || 'بالطريق إلك'}`,
+    }),
   };
   const FROM: Record<string, string[]> = {
     accepted: ['new'],
@@ -429,7 +447,7 @@ export function engine(env: Env) {
     let told = true;
     if (orderNote[status] && o.conversation_id) {
       const conv = await store.get('conversations', { id: o.conversation_id });
-      told = !!conv && (await deliver(conv, orderNote[status](o, note), 'owner')).ok;
+      told = !!conv && (await deliver(conv, orderNote[status](o, note), 'owner', orderCard[status]?.(o))).ok;
     }
     return { order: o, told };
   }
