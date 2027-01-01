@@ -667,6 +667,58 @@ dialog header {
   border-top: 1px solid var(--line);
   background: var(--card);
 }
+.ai-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.ai-tools button {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 10px 12px;
+  min-height: 54px;
+  font-size: 13px;
+  border-radius: 14px;
+  text-align: start;
+}
+.ai-tools button svg {
+  color: var(--blue);
+}
+:root[data-theme='dark'] .ai-tools button svg {
+  color: var(--link);
+}
+.ai-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+  font-size: 13px;
+}
+.ai-note button {
+  min-height: 28px;
+  padding: 0 8px;
+}
+.ai-btn {
+  min-width: 42px;
+  padding: 0 8px;
+  color: var(--blue);
+}
+.ai-btn.on {
+  background: var(--soft);
+  border-radius: 10px;
+}
+@media (max-width: 620px) {
+  .ai-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .compose textarea {
   min-height: 44px;
   height: 44px;

@@ -9,14 +9,19 @@ export function Inbox({ id }: { id?: string }) {
   const { t } = useT(),
     ago = useAgo(),
     act = useAct(),
-    { reload } = useMe(),
+    { me, reload } = useMe(),
     l = useData<Row[]>('/conversations', 6000),
-    c = useData<Row>(id ? '/conversations/' + id : null, 4000);
+    c = useData<Row>(id ? '/conversations/' + id : null, 4000),
+    prods = useData<Row[]>('/products');
   const [f, setF] = useState('all'),
     [text, setText] = useState(''),
+    [tools, setTools] = useState(false),
+    [note, setNote] = useState(''),
     rows = (l.data ?? []).filter(x => f === 'all' || (f === 'need' ? x.need || x.unread : x.interest >= 55));
   useEffect(() => {
     setText('');
+    setTools(false);
+    setNote('');
     if (id) void api('/conversations/' + id, 'PATCH', { read: true }).then(l.load, () => {});
   }, [id]);
   const v = c.data,
@@ -81,6 +86,17 @@ export function Inbox({ id }: { id?: string }) {
                 {t('رجوع', 'Back')}
               </button>
               <strong className="grow">{who(v.customer, t)}</strong>
+              {!me.shop.ai_on && (
+                <Switch
+                  on={!!v.force_ai}
+                  label={v.force_ai ? t('شغال للتجربة', 'Test AI on') : t('تشغيل للتجربة', 'Test AI here')}
+                  set={async on => {
+                    await act(() => api('/conversations/' + id, 'PATCH', { force_ai: on }));
+                    void c.load();
+                    void l.load();
+                  }}
+                />
+              )}
               <Switch
                 on={v.ai_on}
                 label={v.ai_on ? t('يرد آلياً', 'AI replies') : t('إنت ترد', 'You reply')}
@@ -92,6 +108,128 @@ export function Inbox({ id }: { id?: string }) {
               />
             </header>
             <Thread msgs={v.messages} />
+            {note && (
+              <div className="ai-note">
+                <span>{note}</span>
+                <button type="button" className="quiet" onClick={() => setNote('')}>
+                  ×
+                </button>
+              </div>
+            )}
+            {tools && (
+              <div className="ai-tools">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const name = who(v.customer, t);
+                    setText(
+                      v.draft
+                        ? t(
+                            `هلا ${name}، نكمل لك الطلب؟ بس دزلي العنوان ورقم الموبايل وأثبته إلك 🌷`,
+                            `Hi ${name}, ready to finish your order? Just send your address and mobile.`,
+                          )
+                        : t(
+                            `هلا ${name}، تدلل! شلون أگدر أساعدك اليوم؟`,
+                            `Hi ${name}, happy to help! What are you looking for?`,
+                          ),
+                    );
+                    setTools(false);
+                  }}
+                >
+                  <I d={ICON.chat} />
+                  {t('رد ذكي', 'Smart Reply')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cur = text.trim();
+                    setText(
+                      cur
+                        ? cur.replace(/تدلل|هلا بيك|يا غالي/g, 'أهلاً وسهلاً بك')
+                        : t('أهلاً وسهلاً بك، كيف يمكننا مساعدتك؟', 'Hello, how can we help you today?'),
+                    );
+                    setTools(false);
+                  }}
+                >
+                  <I d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4" />
+                  {t('تعديل اللهجة', 'Tone Adjustment')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setText(
+                      t(
+                        'مرحبا، حبيت أتأكد إذا بعدك تحب تحجز الطلب؟ المتوفر حالياً جاهز للتوصيل 🌷',
+                        'Hi! Just checking if you still want to reserve your order — stock is ready to ship.',
+                      ),
+                    );
+                    setTools(false);
+                  }}
+                >
+                  <I d="M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
+                  {t('اقتراح متابعة', 'Follow-Up')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lastCust =
+                      [...v.messages].reverse().find((m: Row) => m.sender === 'customer')?.text ?? '';
+                    const ord = v.orders?.[0]
+                      ? t(` · آخر طلب #${v.orders[0].num}`, ` · Last order #${v.orders[0].num}`)
+                      : '';
+                    setNote(
+                      t(
+                        `الاهتمام: ${v.interest}% (${v.interest_reason || '—'})${ord}${lastCust ? ` · آخر سؤال: «${lastCust.slice(0, 60)}»` : ''}`,
+                        `Interest: ${v.interest}% (${v.interest_reason || '—'})${ord}${lastCust ? ` · Last: "${lastCust.slice(0, 60)}"` : ''}`,
+                      ),
+                    );
+                    setTools(false);
+                  }}
+                >
+                  <I d="M5 5h14M5 10h10M5 15h14M5 20h7" />
+                  {t('تلخيص المحادثة', 'Summarize')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const withImg = (prods.data ?? []).find(p => p.images?.length);
+                    setNote(
+                      withImg
+                        ? t(
+                            `الصور المتوفرة لـ «${withImg.name}»: ${withImg.images.length} صور (تندز تلقائياً من يسأل الزبون عنها).`,
+                            `${withImg.images.length} saved photos for "${withImg.name}" (sent automatically when asked).`,
+                          )
+                        : t(
+                            'ماكو صور مضافة للمنتجات بعد — أضفها من صفحة المنتجات.',
+                            'No product photos yet — add them on the Products page.',
+                          ),
+                    );
+                    setTools(false);
+                  }}
+                >
+                  <I d="M4 6h16v12H4zM8 14l3-3 4 4 3-3" />
+                  {t('المرفقات المقترحة', 'Attachments')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const o = v.orders?.[0];
+                    setText(
+                      o
+                        ? t(
+                            `تحديث طلبك رقم ${o.num}: الحالة الحالية «${o.status}» والمجموع ${o.total.toLocaleString('en-US')} د.ع.`,
+                            `Order #${o.num} update: status is "${o.status}", total ${o.total.toLocaleString('en-US')} IQD.`,
+                          )
+                        : t('طلبك قيد المراجعة والتجهيز حالياً 🌷', 'Your order is being reviewed now.'),
+                    );
+                    setTools(false);
+                  }}
+                >
+                  <I d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />
+                  {t('تحديث حالة الطلب', 'Status Update')}
+                </button>
+              </div>
+            )}
             <form
               className="compose"
               onSubmit={async e => {
@@ -124,6 +262,15 @@ export function Inbox({ id }: { id?: string }) {
                 }
                 aria-label={t('ردك', 'Your reply')}
               />
+              <button
+                type="button"
+                className={'quiet ai-btn' + (tools ? ' on' : '')}
+                aria-label={t('أدوات الذكاء', 'AI tools')}
+                title={t('أدوات الذكاء', 'AI tools')}
+                onClick={() => setTools(x => !x)}
+              >
+                <I d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+              </button>
               <button className="primary send" aria-label={t('إرسال', 'Send')}>
                 <I d={ICON.send} />
               </button>

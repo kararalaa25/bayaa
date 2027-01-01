@@ -747,6 +747,13 @@ export function createApp(env: AppEnv) {
       p.ai_on = b.ai_on;
       if (b.ai_on) p.need = null;
     }
+    if (typeof b.force_ai === 'boolean') {
+      p.force_ai = b.force_ai;
+      if (b.force_ai) {
+        p.ai_on = true;
+        p.need = null;
+      }
+    }
     if (b.read) p.unread = false;
     if (Object.keys(p).length) await store.update('conversations', { id: v.id }, p);
     return c.json({ ok: true });

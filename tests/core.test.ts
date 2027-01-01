@@ -359,6 +359,16 @@ for (const [name, make] of stores)
       const out = sent.slice(before).map(m => m.message?.text);
       assert.deepEqual(out, ['مرحبا .. معكم رهف ♥️', 'تم منحك خصم 23%', 'عرض خاص: تيستر مجاني']);
     });
+    it('replies in a force_ai test chat even when global shop AI is turned off', async () => {
+      const [conv] = (await call('a', 'GET', '/api/conversations')).data;
+      await call('a', 'PATCH', '/api/shop', { ai_on: false });
+      await call('a', 'PATCH', '/api/conversations/' + conv.id, { force_ai: true });
+      const before = sent.length;
+      await dm('هلو', 'U1');
+      assert.ok(sent.length > before);
+      await call('a', 'PATCH', '/api/conversations/' + conv.id, { force_ai: false });
+      await call('a', 'PATCH', '/api/shop', { ai_on: true });
+    });
     it('ignores a repeated delivery, and counts a customer once', async () => {
       const n = sent.length,
         ev = {

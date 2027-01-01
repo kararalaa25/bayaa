@@ -70,6 +70,7 @@ const DEFAULTS: Record<string, Row> = {
     busy_until: 0,
     answered_id: '',
     retries: 0,
+    force_ai: false,
   },
   messages: { mid: null, text: '', image: null, status: 'ok' },
   orders: { status: 'new', note: '', decided_at: null },

@@ -278,7 +278,7 @@ export function engine(env: Env) {
     ]);
     const stop = (patch: Row) =>
       store.update('conversations', { id: convId }, { answered_id: triggerId, ...patch });
-    if (!shop?.ai_on || !conv?.ai_on) return void (await stop({}));
+    if (!shop || !conv?.ai_on || (!shop.ai_on && !conv.force_ai)) return void (await stop({}));
     if (planOver(shop, now())) return void (await stop({ need: 'trial' }));
     const [products, qs, customer, orders, recent, today] = await Promise.all([
       store.list('products', { shop_id: shopId, active: true }, { order: 'created_at', limit: 400 }),

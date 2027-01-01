@@ -131,3 +131,4 @@ create table if not exists wa_deliveries (
   status text not null default 'queued', error text, created_at bigint not null, updated_at bigint not null
 );
 create index if not exists wa_deliveries_shop on wa_deliveries (shop_id, created_at desc);
+alter table conversations add column if not exists force_ai boolean not null default false;
