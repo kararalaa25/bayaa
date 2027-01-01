@@ -27,7 +27,7 @@ async function mac(key: string, data: string) {
 export const hmacHex = async (key: string, data: string) => hex(await mac(key, data));
 export const hmacB64 = async (key: string, data: string) => b64(await mac(key, data));
 
-const ITER = 600_000;
+const ITER = 100_000;
 async function derive(pw: string, salt: Uint8Array, iterations: number) {
   const k = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveBits']);
   return b64(

@@ -174,7 +174,7 @@ export function createApp(env: AppEnv) {
     const user = await store.get('users', { email });
     const good = await checkPassword(
       String(b.password ?? '').slice(0, 200),
-      user?.pass ?? '600000.AAAAAAAAAAAAAAAAAAAAAA.x',
+      user?.pass ?? '100000.AAAAAAAAAAAAAAAAAAAAAA.x',
     );
     if (!user || !good) return fail(c, 'login', 401);
     await startSession(c, user.id);
