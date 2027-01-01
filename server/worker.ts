@@ -15,7 +15,7 @@ export default {
     const out = new Response(res.body, res);
     out.headers.set(
       'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     );
     out.headers.set('X-Frame-Options', 'DENY');
     out.headers.set('X-Content-Type-Options', 'nosniff');

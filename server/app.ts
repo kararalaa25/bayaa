@@ -219,7 +219,9 @@ export function createApp(env: AppEnv) {
   app.get('/api/media/:id', async c => {
     const m = await store.get('media', { id: c.req.param('id') });
     if (!m) return c.text('Not found', 404);
-    const bytes = Uint8Array.from(Buffer.from(m.data, 'base64'));
+    const bin = atob(String(m.data));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new Response(bytes, {
       headers: {
         'content-type': m.mime,
