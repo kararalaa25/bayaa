@@ -167,7 +167,12 @@ export function instagram(c: IgConfig) {
       token: string,
       igId: string,
       to: string,
-      card: { title: string; subtitle: string; image_url?: string },
+      card: {
+        title: string;
+        subtitle: string;
+        image_url?: string;
+        buttons?: { type: 'postback' | 'web_url'; title: string; payload?: string; url?: string }[];
+      },
       human = false,
     ) =>
       post(token, `${igId}/messages`, {
@@ -182,6 +187,14 @@ export function instagram(c: IgConfig) {
                   title: card.title.slice(0, 80),
                   subtitle: card.subtitle.slice(0, 80),
                   ...(card.image_url ? { image_url: card.image_url } : {}),
+                  ...(card.buttons?.length
+                    ? {
+                        buttons: card.buttons.slice(0, 3).map(b => ({
+                          ...b,
+                          title: b.title.slice(0, 20),
+                        })),
+                      }
+                    : {}),
                 },
               ],
             },

@@ -64,7 +64,11 @@ export function engine(env: Env) {
     conv: Row,
     text: string,
     sender: 'ai' | 'owner',
-    card?: { title: string; subtitle: string },
+    card?: {
+      title: string;
+      subtitle: string;
+      buttons?: { type: 'postback' | 'web_url'; title: string; payload?: string; url?: string }[];
+    },
   ): Promise<{ ok: boolean; error?: string }> {
     const age = now() - conv.last_in_at;
     const isIg = conv.channel === 'instagram';
@@ -399,14 +403,23 @@ export function engine(env: Env) {
       `تم شحن طلبك رقم ${o.num} 🚚 المجموع ${o.total.toLocaleString('en-US')} دينار مع التوصيل، المندوب يتواصل وياك قريباً.`,
     rejected: (o, why) => `نعتذر منك، ما نكدر نكمل طلبك رقم ${o.num}${why ? `: ${why}` : ' حالياً'}.`,
   };
-  const orderCard: Record<string, (o: Row) => { title: string; subtitle: string }> = {
+  const orderCard: Record<
+    string,
+    (o: Row) => {
+      title: string;
+      subtitle: string;
+      buttons: { type: 'postback'; title: string; payload: string }[];
+    }
+  > = {
     accepted: o => ({
-      title: `تم تثبيت طلبك رقم #${o.num}`,
+      title: `تم تثبيت الطلب • رقم ${o.num}`,
       subtitle: `${(o.items ?? []).map((i: Row) => i.name).join('، ') || 'طلبك'} • ${o.total.toLocaleString('en-US')} د.ع`,
+      buttons: [{ type: 'postback', title: 'عرض الطلب', payload: `ORDER:${o.id}` }],
     }),
     shipped: o => ({
-      title: `تم شحن طلبك رقم #${o.num}`,
+      title: `تم شحن الطلب • رقم ${o.num}`,
       subtitle: `${o.total.toLocaleString('en-US')} د.ع • ${o.gov || o.address || 'بالطريق إلك'}`,
+      buttons: [{ type: 'postback', title: 'عرض الطلب', payload: `ORDER:${o.id}` }],
     }),
   };
   const FROM: Record<string, string[]> = {
@@ -496,6 +509,25 @@ export function engine(env: Env) {
     const known = await store.get('customers', { shop_id: ch.shop_id, ig_id: other });
     const profile = known || !env.ig ? {} : await env.ig.profile(await open(env.secret, ch.token_enc), other);
     const { conv } = await conversation(ch.shop_id, other, 'instagram', profile);
+    const orderPayload = typeof ev.postback?.payload === 'string' ? ev.postback.payload : '';
+    if (!echo && orderPayload.startsWith('ORDER:')) {
+      const o = await store.get('orders', { id: orderPayload.slice(6), shop_id: ch.shop_id });
+      if (o && o.conversation_id === conv.id) {
+        const lines = [
+          `تفاصيل الطلب رقم ${o.num}:`,
+          ...(o.items ?? []).map(
+            (i: Row) =>
+              `• ${i.name}${i.qty > 1 ? ` × ${i.qty}` : ''} — ${(i.price * i.qty).toLocaleString('en-US')} د.ع`,
+          ),
+          o.delivery_fee ? `التوصيل: ${o.delivery_fee.toLocaleString('en-US')} د.ع` : '',
+          `المجموع: ${o.total.toLocaleString('en-US')} د.ع`,
+          o.address ? `العنوان: ${o.gov ? o.gov + '، ' : ''}${o.address}` : '',
+          o.phone ? `الموبايل: ${o.phone}` : '',
+        ].filter(Boolean);
+        await deliver(conv, lines.join('\n'), 'owner');
+        return;
+      }
+    }
     if (echo) {
       const recent = await store.list('messages', {
         conversation_id: conv.id,
