@@ -108,3 +108,14 @@ create index if not exists push_subs_shop on push_subs (shop_id);
 create table if not exists admin_log (
   id text primary key, admin text not null, shop_id text, action text not null, created_at bigint not null
 );
+alter table shops add column if not exists owner_phone text;
+create table if not exists wa_channels (
+  id text primary key, shop_id text not null unique references shops(id) on delete cascade,
+  phone_id text not null unique, display_phone text not null, token_enc text not null,
+  status text not null default 'ok', created_at bigint not null
+);
+create table if not exists fb_channels (
+  id text primary key, shop_id text not null unique references shops(id) on delete cascade,
+  page_id text not null unique, page_name text not null, token_enc text not null,
+  status text not null default 'ok', created_at bigint not null
+);

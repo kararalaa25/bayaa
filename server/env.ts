@@ -1,6 +1,7 @@
 import { createApp, type AppEnv } from './app.js';
 import { brainFromEnv, demoBrain } from './brains.js';
 import { instagram } from './instagram.js';
+import { whatsapp } from './whatsapp.js';
 import { mailer, pusher } from './notify.js';
 import { pgStore } from './pg.js';
 import { MemoryStore } from './store.js';
@@ -61,6 +62,15 @@ export async function fromEnv(
             verifyToken: e.IG_VERIFY_TOKEN,
             configId: e.IG_CONFIG_ID || undefined,
             redirectUri: `${baseUrl}/api/instagram/callback`,
+          })
+        : undefined,
+    wa:
+      e.WHATSAPP_TOKEN && e.WHATSAPP_PHONE_ID && e.IG_APP_SECRET && e.IG_VERIFY_TOKEN
+        ? whatsapp({
+            token: e.WHATSAPP_TOKEN,
+            phoneId: e.WHATSAPP_PHONE_ID,
+            appSecret: e.IG_APP_SECRET,
+            verifyToken: e.IG_VERIFY_TOKEN,
           })
         : undefined,
   });

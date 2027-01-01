@@ -165,6 +165,8 @@ export function instagram(c: IgConfig) {
       }),
     privateReply: (token: string, igId: string, commentId: string, text: string) =>
       post(token, `${igId}/messages`, { recipient: { comment_id: commentId }, message: { text } }),
+    replyComment: (token: string, commentId: string, text: string) =>
+      post(token, `${commentId}/replies`, { message: text }),
     async validSignature(raw: string, header: string | undefined) {
       return !!header && safeEqual(header, 'sha256=' + (await hmacHex(c.appSecret, raw)));
     },

@@ -127,6 +127,146 @@ export function Settings() {
           )}
         </section>
         <section className="card stack">
+          <h2>{t('حساب واتساب (لكل متجر)', 'WhatsApp Business')}</h2>
+          {me.wa_channel ? (
+            <>
+              <p>
+                <strong dir="ltr">{me.wa_channel.display_phone}</strong>{' '}
+                <span className="tag green">{t('مربوط', 'Connected')}</span>
+              </p>
+              <div className="row">
+                <Remove
+                  className="danger"
+                  disabled={!owner}
+                  what={me.wa_channel.display_phone}
+                  label={t('فصل واتساب', 'Disconnect')}
+                  body={t(
+                    'يتوقف الرد الآلي على رسائل واتساب لهذا المتجر. تكدر تربطه مرة ثانية.',
+                    'WhatsApp auto-replies stop for this shop. You can reconnect it anytime.',
+                  )}
+                  action={async () => {
+                    await act(() => api('/whatsapp', 'DELETE'), t('انفصل واتساب', 'Disconnected'));
+                    reload();
+                  }}
+                />
+              </div>
+            </>
+          ) : (
+            <form
+              className="stack"
+              style={{ gap: 10 }}
+              onSubmit={async e => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                if (
+                  await act(
+                    () =>
+                      api('/whatsapp/connect', 'POST', {
+                        display_phone: fd.get('display_phone'),
+                        phone_id: fd.get('phone_id'),
+                        token: fd.get('token'),
+                      }),
+                    t('تم ربط واتساب', 'WhatsApp connected'),
+                  )
+                )
+                  reload();
+              }}
+            >
+              <label>
+                {t('رقم واتساب المتجر', 'Shop WhatsApp number')}
+                <input name="display_phone" dir="ltr" placeholder="+964 770 123 4567" required />
+              </label>
+              <label>
+                {t('Phone Number ID (من Meta)', 'Phone Number ID (from Meta)')}
+                <input name="phone_id" dir="ltr" placeholder="123456789012345" required />
+              </label>
+              <label>
+                {t('Access Token (من Meta)', 'Access Token (from Meta)')}
+                <input name="token" type="password" dir="ltr" placeholder="EAA..." required />
+              </label>
+              <button className="primary" style={{ alignSelf: 'start' }} disabled={!owner}>
+                {t('ربط واتساب', 'Connect WhatsApp')}
+              </button>
+              <p className="hint">
+                {t(
+                  'كل متجر يربط رقمه الخاص حتى يرد بيّاع على زبائن واتساب من نفس أسعار المتجر.',
+                  'Each shop connects its own WhatsApp number so Bayaa answers its customers from its own prices.',
+                )}
+              </p>
+            </form>
+          )}
+        </section>
+        <section className="card stack">
+          <h2>{t('فيسبوك وماسنجر', 'Facebook & Messenger')}</h2>
+          {me.fb_channel ? (
+            <>
+              <p>
+                <strong>{me.fb_channel.page_name}</strong>{' '}
+                <span className="tag green">{t('مربوط', 'Connected')}</span>
+              </p>
+              <div className="row">
+                <Remove
+                  className="danger"
+                  disabled={!owner}
+                  what={me.fb_channel.page_name}
+                  label={t('فصل الصفحة', 'Disconnect')}
+                  body={t(
+                    'يتوقف الرد الآلي على رسائل ماسنجر وتعليقات فيسبوك لهذا المتجر.',
+                    'Messenger and Facebook comment auto-replies stop for this shop.',
+                  )}
+                  action={async () => {
+                    await act(() => api('/facebook', 'DELETE'), t('انفصلت الصفحة', 'Disconnected'));
+                    reload();
+                  }}
+                />
+              </div>
+            </>
+          ) : (
+            <form
+              className="stack"
+              style={{ gap: 10 }}
+              onSubmit={async e => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                if (
+                  await act(
+                    () =>
+                      api('/facebook/connect', 'POST', {
+                        page_name: fd.get('page_name'),
+                        page_id: fd.get('page_id'),
+                        token: fd.get('token'),
+                      }),
+                    t('تم ربط صفحة فيسبوك', 'Facebook page connected'),
+                  )
+                )
+                  reload();
+              }}
+            >
+              <label>
+                {t('اسم صفحة فيسبوك', 'Facebook Page name')}
+                <input name="page_name" placeholder={t('مثلاً: عيادة نوفا', 'e.g. Nova Clinic')} required />
+              </label>
+              <label>
+                {t('Page ID (من Meta)', 'Page ID (from Meta)')}
+                <input name="page_id" dir="ltr" placeholder="123456789012345" required />
+              </label>
+              <label>
+                {t('Page Access Token (من Meta)', 'Page Access Token (from Meta)')}
+                <input name="token" type="password" dir="ltr" placeholder="EAA..." required />
+              </label>
+              <button className="primary" style={{ alignSelf: 'start' }} disabled={!owner}>
+                {t('ربط فيسبوك وماسنجر', 'Connect Facebook & Messenger')}
+              </button>
+              <p className="hint">
+                {t(
+                  'بعد تفعيل Messenger و Pages في تطبيق Meta، الصق بيانات الصفحة هنا حتى يرد بيّاع على ماسنجر وتعليقات فيسبوك.',
+                  'After enabling Messenger & Pages in your Meta app, paste your page details here.',
+                )}
+              </p>
+            </form>
+          )}
+        </section>
+        <section className="card stack">
           <h2>{t('طريقة الرد', 'How it replies')}</h2>
           <label>
             {t('اللهجة', 'Voice')}
@@ -147,17 +287,28 @@ export function Settings() {
             )}
           </p>
           <form
-            className="row"
+            className="stack"
+            style={{ gap: 10 }}
             onSubmit={e => {
               e.preventDefault();
-              void save({ name: new FormData(e.currentTarget).get('name') });
+              const fd = new FormData(e.currentTarget);
+              void save({ name: fd.get('name'), owner_phone: fd.get('owner_phone') });
             }}
           >
-            <label className="grow">
+            <label>
               {t('اسم المتجر', 'Shop name')}
               <input name="name" defaultValue={s.name} />
             </label>
-            <button style={{ alignSelf: 'end' }} disabled={!owner}>
+            <label>
+              {t('رقم واتساب لإشعارات الطلبات', 'WhatsApp number for order alerts')}
+              <input
+                name="owner_phone"
+                dir="ltr"
+                placeholder="07701234567"
+                defaultValue={s.owner_phone ?? ''}
+              />
+            </label>
+            <button style={{ alignSelf: 'start' }} disabled={!owner}>
               {t('حفظ', 'Save')}
             </button>
           </form>

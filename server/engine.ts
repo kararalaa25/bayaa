@@ -1,6 +1,7 @@
 import { buildSystem, coerce, priceOrder, review } from './agent.js';
 import { open, seal } from './crypto.js';
 import { splitText, type Instagram } from './instagram.js';
+import type { WhatsApp } from './whatsapp.js';
 import { uid, type Store } from './store.js';
 import { PLANS, planOver, type Brain, type Decision, type Notice, type Plan, type Row } from './types.js';
 
@@ -9,6 +10,7 @@ export interface Env {
   brain: Brain;
   secret: string;
   ig?: Instagram;
+  wa?: WhatsApp;
   waitMs?: number;
   now?: () => number;
   notify?: (shopId: string, n: Notice) => Promise<void>;
@@ -64,10 +66,14 @@ export function engine(env: Env) {
     sender: 'ai' | 'owner',
   ): Promise<{ ok: boolean; error?: string }> {
     const age = now() - conv.last_in_at;
-    const live = conv.channel === 'instagram';
+    const isIg = conv.channel === 'instagram';
+    const isWa = conv.channel === 'whatsapp';
+    const live = isIg || isWa;
     if (live && age > WINDOW && (sender === 'ai' || age > 7 * DAY)) return { ok: false, error: 'window' };
-    const ch = live ? await store.get('channels', { shop_id: conv.shop_id }) : null;
-    if (live && (!ch || !env.ig)) return { ok: false, error: 'disconnected' };
+    const ch = isIg ? await store.get('channels', { shop_id: conv.shop_id }) : null;
+    const waCh = isWa ? await store.get('wa_channels', { shop_id: conv.shop_id }) : null;
+    if (isIg && (!ch || !env.ig)) return { ok: false, error: 'disconnected' };
+    if (isWa && (!waCh || !env.wa)) return { ok: false, error: 'disconnected' };
     const customer = live ? await store.get('customers', { id: conv.customer_id }) : null;
     for (const part of live ? splitText(text) : [text]) {
       const id = uid();
@@ -80,7 +86,7 @@ export function engine(env: Env) {
         status: live ? 'sending' : 'ok',
         created_at: now(),
       });
-      if (live) {
+      if (isIg) {
         try {
           const r = await env.ig!.send(
             await open(env.secret, ch!.token_enc),
@@ -94,6 +100,19 @@ export function engine(env: Env) {
           await store.update('messages', { id }, { status: 'failed' });
           if (e.code === 190) await store.update('channels', { id: ch!.id }, { status: 'expired' });
           console.error('send failed', e.message);
+          return { ok: false, error: 'send' };
+        }
+      } else if (isWa) {
+        try {
+          const ok = await env.wa!.sendText(customer!.ig_id, part, {
+            phoneId: waCh!.phone_id,
+            token: await open(env.secret, waCh!.token_enc),
+          });
+          await store.update('messages', { id }, { status: ok ? 'ok' : 'failed' });
+          if (!ok) return { ok: false, error: 'send' };
+        } catch (e: any) {
+          await store.update('messages', { id }, { status: 'failed' });
+          console.error('whatsapp send failed', e.message);
           return { ok: false, error: 'send' };
         }
       }
@@ -355,6 +374,15 @@ export function engine(env: Env) {
       url: '/app',
       tag: 'order-' + num,
     });
+    if (order && conv.channel !== 'test' && env.wa && shop.owner_phone) {
+      const waCh = await store.get('wa_channels', { shop_id: shop.id });
+      const creds = waCh
+        ? { phoneId: waCh.phone_id, token: await open(env.secret, waCh.token_enc) }
+        : undefined;
+      await env.wa
+        .sendOrder(shop.owner_phone, order, creds)
+        .catch(e => console.error('whatsapp notify', e.message));
+    }
     return order;
   }
 
@@ -519,9 +547,36 @@ export function engine(env: Env) {
     const rule = rules.find(r =>
       r.keyword.split(/[،,]/).some((k: string) => k.trim() && text.includes(k.trim().toLowerCase())),
     );
-    if (!rule || !(await store.insert('seen', { id: 'c:' + v.id, created_at: now() }))) return;
-    await env.ig.privateReply(await open(env.secret, ch.token_enc), ch.ig_id, v.id, splitText(rule.reply)[0]);
-    await store.add('comment_rules', rule.id, 'hits', 1);
+    if (!(await store.insert('seen', { id: 'c:' + v.id, created_at: now() }))) return;
+    if (rule) {
+      await env.ig.privateReply(
+        await open(env.secret, ch.token_enc),
+        ch.ig_id,
+        v.id,
+        splitText(rule.reply)[0],
+      );
+      await store.add('comment_rules', rule.id, 'hits', 1);
+      return;
+    }
+    if (!shop.ai_on) return;
+    const [products, qs] = await Promise.all([
+      store.list('products', { shop_id: ch.shop_id, active: true }),
+      store.list('questions', { shop_id: ch.shop_id }),
+    ]);
+    const faqs = qs.filter(q => q.answer);
+    const system =
+      buildSystem(shop, products, faqs, {}, [], null) +
+      '\n\nYou are replying PUBLICLY to an Instagram comment under a post. Be very short (1-2 sentences), friendly, and answer using only the shop info above. If the info is not available, set unanswered.';
+    const raw = await brain({
+      system,
+      history: [{ role: 'user', text: String(v.text) }],
+      ctx: { products, info: shop.info, draft: null, faqs, customer: {}, orders: [] },
+    });
+    const d = coerce(raw);
+    if (!d?.reply || d.unanswered || d.handoff) return;
+    const problems = review(d, products, shop.info, faqs, []);
+    if (problems.length) return;
+    await env.ig.replyComment(await open(env.secret, ch.token_enc), v.id, splitText(d.reply)[0]);
   }
 
   /** Picks up any message left without a reply by a crash, a timeout or a refused send. */
@@ -628,6 +683,39 @@ export function engine(env: Env) {
     return r;
   }
 
-  return { conversation, inbound, deliver, moveOrder, answerQuestion, webhook, cron, sendFollowup };
+  /** Incoming WhatsApp customer message: feeds into the same AI sales engine. */
+  async function waMessage(shopId: string, from: string, mid: string, text: string, profileName?: string) {
+    const { customer, conv } = await conversation(shopId, from, 'whatsapp');
+    if (profileName && !customer.name)
+      await store.update('customers', { id: customer.id }, { name: profileName });
+    const row = await store.insert('messages', {
+      id: uid(),
+      shop_id: shopId,
+      conversation_id: conv.id,
+      mid: mid ? `wa:${mid}` : null,
+      sender: 'customer',
+      text,
+      created_at: now(),
+    });
+    if (!row) return;
+    await store.update(
+      'conversations',
+      { id: conv.id },
+      { last_in_at: now(), last_at: now(), last_text: text.slice(0, 140), last_by: 'customer', unread: true },
+    );
+    await answer(shopId, conv.id);
+  }
+
+  return {
+    conversation,
+    inbound,
+    deliver,
+    moveOrder,
+    answerQuestion,
+    webhook,
+    waMessage,
+    cron,
+    sendFollowup,
+  };
 }
 export type Engine = ReturnType<typeof engine>;

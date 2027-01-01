@@ -3,6 +3,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { checkPassword, hashPassword, randomToken, readState, seal, sha256, signState } from './crypto.js';
 import { engine, usagePeriod, type Env } from './engine.js';
 import { priceOrder } from './agent.js';
+import { normWaPhone } from './whatsapp.js';
 import { uid } from './store.js';
 import { GOVS, INFO_KEYS, PLANS, planEnd, planOver, type Info, type Plan, type Row } from './types.js';
 
@@ -61,6 +62,99 @@ export function createApp(env: AppEnv) {
     if (!ig || !(await ig.validSignature(raw, c.req.header('x-hub-signature-256'))))
       return c.text('bad signature', 401);
     later(eng.webhook(JSON.parse(raw))); // answer Meta at once, work afterwards
+    return c.text('ok');
+  });
+  /** WhatsApp Cloud API webhook: lets shop owners approve or reject orders right from WhatsApp. */
+  app.get('/api/webhooks/whatsapp', c => {
+    const q = c.req.query(),
+      wa = env.wa;
+    return wa && q['hub.mode'] === 'subscribe' && q['hub.verify_token'] === wa.verifyToken
+      ? c.text(q['hub.challenge'] ?? '')
+      : c.text('forbidden', 403);
+  });
+  app.post('/api/webhooks/whatsapp', async c => {
+    const wa = env.wa,
+      raw = await c.req.text();
+    if (!wa || !(await wa.validSignature(raw, c.req.header('x-hub-signature-256'))))
+      return c.text('bad signature', 401);
+    const data = JSON.parse(raw) as Row;
+    later(
+      (async () => {
+        for (const entry of (data.entry ?? []) as Row[])
+          for (const ch of (entry.changes ?? []) as Row[])
+            for (const msg of (ch.value?.messages ?? []) as Row[]) {
+              const from = normWaPhone(String(msg.from ?? ''));
+              if (!from) continue;
+              const metaPhoneId = String(ch.value?.metadata?.phone_number_id ?? '');
+              const waCh = metaPhoneId ? await store.get('wa_channels', { phone_id: metaPhoneId }) : null;
+              const creds = waCh
+                ? {
+                    phoneId: waCh.phone_id,
+                    token: await import('./crypto.js').then(m => m.open(env.secret, waCh.token_enc)),
+                  }
+                : undefined;
+              let shop = waCh ? await store.get('shops', { id: waCh.shop_id }) : null;
+              if (!shop) {
+                const shops = await store.list('shops', { created_at: { gte: 0 } }, { limit: 2000 });
+                shop = shops.find(s => s.owner_phone && normWaPhone(s.owner_phone) === from) ?? null;
+              }
+              if (!shop) continue;
+              const isOwner = !!shop.owner_phone && normWaPhone(shop.owner_phone) === from;
+              const btnId = String(msg.interactive?.button_reply?.id ?? '');
+              let orderId = '',
+                action: 'accepted' | 'rejected' | '' = '';
+              if (btnId.startsWith('accept:')) {
+                orderId = btnId.slice(7);
+                action = 'accepted';
+              } else if (btnId.startsWith('reject:')) {
+                orderId = btnId.slice(7);
+                action = 'rejected';
+              } else if (isOwner) {
+                const txt = String(msg.text?.body ?? '').trim();
+                if (/^(موافق|قبول|اقبل|accept|yes)$/i.test(txt)) action = 'accepted';
+                else if (/^(رفض|مرفوض|ارفض|reject|no)$/i.test(txt)) action = 'rejected';
+                if (action) {
+                  const [latest] = await store.list(
+                    'orders',
+                    { shop_id: shop.id, status: 'new' },
+                    { order: '-created_at', limit: 1 },
+                  );
+                  orderId = latest?.id ?? '';
+                }
+              }
+              if (orderId && action) {
+                const res = await eng.moveOrder(shop.id, orderId, action);
+                if (res.error)
+                  await wa.sendText(
+                    from,
+                    res.error === 'stock'
+                      ? `ما كدرنا نقبل الطلب: المخزون خلص (${res.product}).`
+                      : 'هذا الطلب متعاملين وياه من قبل.',
+                    creds,
+                  );
+                else
+                  await wa.sendText(
+                    from,
+                    action === 'accepted'
+                      ? `تم قبول الطلب #${res.order!.num} وإرسال تأكيد للزبون.`
+                      : `تم رفض الطلب #${res.order!.num} وإبلاغ الزبون.`,
+                    creds,
+                  );
+                continue;
+              }
+              if (waCh && msg.type === 'text' && msg.text?.body) {
+                const contact = ((ch.value?.contacts ?? []) as Row[]).find(x => x.wa_id === msg.from);
+                await eng.waMessage(
+                  shop.id,
+                  from,
+                  String(msg.id ?? ''),
+                  String(msg.text.body),
+                  contact?.profile?.name ? String(contact.profile.name) : undefined,
+                );
+              }
+            }
+      })(),
+    );
     return c.text('ok');
   });
   const removeByMeta = async (c: Context) => {
@@ -154,7 +248,12 @@ export function createApp(env: AppEnv) {
     if (inv) await store.del('invites', { id: inv.id });
     else {
       shopId = uid();
-      await store.insert('shops', { id: shopId, name: shop, created_at: now() });
+      await store.insert('shops', {
+        id: shopId,
+        name: shop,
+        owner_phone: b.phone ? normWaPhone(str(b.phone, 30)) : null,
+        created_at: now(),
+      });
     }
     await store.insert('members', {
       id: uid(),
@@ -403,8 +502,10 @@ export function createApp(env: AppEnv) {
   app.get('/api/me', async c => {
     const s = c.get('shop'),
       u = c.get('user');
-    const [channel, products, test] = await Promise.all([
+    const [channel, waChannel, fbChannel, products, test] = await Promise.all([
       store.get('channels', { shop_id: s.id }),
+      store.get('wa_channels', { shop_id: s.id }),
+      store.get('fb_channels', { shop_id: s.id }),
       store.list('products', { shop_id: s.id }, { limit: 1 }),
       store.get('conversations', { shop_id: s.id, channel: 'test' }),
     ]);
@@ -417,6 +518,7 @@ export function createApp(env: AppEnv) {
         ai_on: s.ai_on,
         tone: s.tone,
         auto_followup: s.auto_followup,
+        owner_phone: s.owner_phone ?? '',
         info: s.info,
       },
       usage: usage(s),
@@ -432,7 +534,67 @@ export function createApp(env: AppEnv) {
         status: channel.status,
         expires_at: channel.token_expires_at,
       },
+      wa_channel: waChannel && {
+        phone_id: waChannel.phone_id,
+        display_phone: waChannel.display_phone,
+        status: waChannel.status,
+      },
+      fb_channel: fbChannel && {
+        page_id: fbChannel.page_id,
+        page_name: fbChannel.page_name,
+        status: fbChannel.status,
+      },
     });
+  });
+  app.post('/api/facebook/connect', owner, async c => {
+    const b = await body(c),
+      pageId = str(b.page_id, 80),
+      pageName = str(b.page_name, 120),
+      token = str(b.token, 1000);
+    if (!pageId || !pageName || !token) return fail(c, 'missing');
+    const shopId = c.get('shop').id;
+    const other = await store.get('fb_channels', { page_id: pageId });
+    if (other && other.shop_id !== shopId) return fail(c, 'taken', 409);
+    await store.del('fb_channels', { shop_id: shopId });
+    await store.insert('fb_channels', {
+      id: uid(),
+      shop_id: shopId,
+      page_id: pageId,
+      page_name: pageName,
+      token_enc: await seal(env.secret, token),
+      status: 'ok',
+      created_at: now(),
+    });
+    return c.json({ ok: true });
+  });
+  app.delete('/api/facebook', owner, async c => {
+    await store.del('fb_channels', { shop_id: c.get('shop').id });
+    return c.json({ ok: true });
+  });
+  app.post('/api/whatsapp/connect', owner, async c => {
+    const b = await body(c),
+      phoneId = str(b.phone_id, 80),
+      displayPhone = str(b.display_phone, 40),
+      token = str(b.token, 1000);
+    if (!phoneId || !displayPhone || !token) return fail(c, 'missing');
+    const shopId = c.get('shop').id;
+    const other = await store.get('wa_channels', { phone_id: phoneId });
+    if (other && other.shop_id !== shopId) return fail(c, 'taken', 409);
+    await store.del('wa_channels', { shop_id: shopId });
+    await store.insert('wa_channels', {
+      id: uid(),
+      shop_id: shopId,
+      phone_id: phoneId,
+      display_phone: displayPhone,
+      token_enc: await seal(env.secret, token),
+      status: 'ok',
+      created_at: now(),
+    });
+    return c.json({ ok: true });
+  });
+  app.delete('/api/whatsapp', owner, async c => {
+    await store.del('wa_channels', { shop_id: c.get('shop').id });
+    return c.json({ ok: true });
   });
   app.patch('/api/shop', owner, async c => {
     const b = await body(c),
@@ -442,6 +604,8 @@ export function createApp(env: AppEnv) {
     if (typeof b.auto_followup === 'boolean') p.auto_followup = b.auto_followup;
     if (['iraqi', 'formal'].includes(b.tone)) p.tone = b.tone;
     if (str(b.name)) p.name = str(b.name, 80);
+    if ('owner_phone' in b)
+      p.owner_phone = str(b.owner_phone, 30) ? normWaPhone(str(b.owner_phone, 30)) : null;
     if (b.info && typeof b.info === 'object') {
       const info: Row = { ...s.info };
       for (const k of INFO_KEYS) if (k in b.info) info[k] = str(b.info[k], 2000);
