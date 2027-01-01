@@ -6,25 +6,26 @@ import { Head } from '../components/common';
 import { parseRows } from '../parse';
 
 async function shrinkImage(file: File): Promise<{ mime: string; data: string }> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((res, rej) => {
-      const i = new Image();
-      i.onload = () => res(i);
-      i.onerror = rej;
-      i.src = url;
-    });
-    const max = 1200;
-    const scale = Math.min(1, max / Math.max(img.width, img.height));
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(img.width * scale));
-    c.height = Math.max(1, Math.round(img.height * scale));
-    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-    const dataUrl = c.toDataURL('image/jpeg', 0.82);
-    return { mime: 'image/jpeg', data: dataUrl.split(',')[1] ?? '' };
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  const dataUrl = await new Promise<string>((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result ?? ''));
+    r.onerror = () => rej(new Error('read failed'));
+    r.readAsDataURL(file);
+  });
+  const img = await new Promise<HTMLImageElement>((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error('image decode failed'));
+    i.src = dataUrl;
+  });
+  const max = 1200;
+  const scale = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * scale));
+  c.height = Math.max(1, Math.round(img.height * scale));
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  const out = c.toDataURL('image/jpeg', 0.82);
+  return { mime: 'image/jpeg', data: out.split(',')[1] ?? '' };
 }
 
 export function Products() {
@@ -35,15 +36,19 @@ export function Products() {
     [edit, setEdit] = useState<Row | null>(null),
     [imgs, setImgs] = useState<string[]>([]),
     [up, setUp] = useState(false),
+    [saving, setSaving] = useState(false),
+    [formErr, setFormErr] = useState(''),
     [paste, setPaste] = useState(false),
     [q, setQ] = useState('');
   const openEdit = (p: Row) => {
     setEdit(p);
     setImgs(Array.isArray(p.images) ? p.images : []);
+    setFormErr('');
   };
   const after = () => {
     setEdit(null);
     setImgs([]);
+    setFormErr('');
     setPaste(false);
     void d.load();
     reload();
@@ -51,6 +56,7 @@ export function Products() {
   const uploadFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     setUp(true);
+    setFormErr('');
     try {
       const room = Math.max(0, 8 - imgs.length);
       const added: string[] = [];
@@ -60,6 +66,8 @@ export function Products() {
         if (r?.url) added.push(r.url);
       }
       if (added.length) setImgs(x => [...x, ...added].slice(0, 8));
+    } catch {
+      setFormErr(t('تعذر رفع الصورة، حاول مرة ثانية.', 'Could not upload photo, please try again.'));
     } finally {
       setUp(false);
     }
@@ -153,16 +161,28 @@ export function Products() {
             className="form"
             onSubmit={async e => {
               e.preventDefault();
+              if (saving || up) return;
+              setSaving(true);
+              setFormErr('');
               const b: Row = Object.fromEntries(new FormData(e.currentTarget));
               b.active = b.active === 'on';
               b.images = imgs;
-              if (
-                await act(
+              try {
+                const ok = await act(
                   () => api('/products' + (edit.id ? '/' + edit.id : ''), edit.id ? 'PUT' : 'POST', b),
                   t('انحفظ', 'Saved'),
-                )
-              )
-                after();
+                );
+                if (ok) after();
+                else
+                  setFormErr(
+                    t(
+                      'ما انحفظ المنتج، تأكد من الاسم والسعر وحاول مرة ثانية.',
+                      'Could not save product. Check name and price and try again.',
+                    ),
+                  );
+              } finally {
+                setSaving(false);
+              }
             }}
           >
             <label>
@@ -250,8 +270,15 @@ export function Products() {
               <input type="checkbox" name="active" defaultChecked={edit.active !== false} />
               {t('معروض للبيع', 'On sale')}
             </label>
+            {formErr && (
+              <p className="danger" role="alert">
+                {formErr}
+              </p>
+            )}
             <div className="row">
-              <button className="primary">{t('حفظ', 'Save')}</button>
+              <button className={'primary' + (saving ? ' busy' : '')} disabled={saving || up}>
+                {saving ? t('جاري الحفظ…', 'Saving…') : t('حفظ', 'Save')}
+              </button>
               {edit.id && (
                 <Remove
                   className="danger"
