@@ -34,6 +34,7 @@ const UNIQUE: Record<string, string[][]> = {
   conversations: [['shop_id', 'customer_id']],
   messages: [['mid']],
   orders: [['shop_id', 'num']],
+  wa_deliveries: [['wamid'], ['idempotency_key']],
 };
 const DEFAULTS: Record<string, Row> = {
   shops: {
@@ -76,6 +77,7 @@ const DEFAULTS: Record<string, Row> = {
   comment_rules: { active: true, hits: 0 },
   followups: { status: 'pending' },
   channels: { status: 'ok' },
+  wa_deliveries: { wamid: null, idempotency_key: null, status: 'queued', error: null },
 };
 
 /** Used for local development without a database, for tests, and for the browser preview. */

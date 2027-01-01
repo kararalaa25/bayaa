@@ -72,6 +72,7 @@ export async function fromEnv(
             appSecret: e.IG_APP_SECRET,
             verifyToken: e.IG_VERIFY_TOKEN,
             orderTemplate: e.WHATSAPP_ORDER_TEMPLATE || undefined,
+            orderTemplateButtons: e.WHATSAPP_ORDER_TEMPLATE_BUTTONS === 'true',
             alertTemplate: e.WHATSAPP_ALERT_TEMPLATE || undefined,
             orderTemplateLang: e.WHATSAPP_ORDER_TEMPLATE_LANG || 'ar',
           })

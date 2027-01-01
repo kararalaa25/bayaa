@@ -81,7 +81,30 @@ export function createApp(env: AppEnv) {
     later(
       (async () => {
         for (const entry of (data.entry ?? []) as Row[])
-          for (const ch of (entry.changes ?? []) as Row[])
+          for (const ch of (entry.changes ?? []) as Row[]) {
+            if (ch.field === 'message_template_status_update' && ch.value) {
+              console.info(
+                'whatsapp template status:',
+                ch.value.message_template_name,
+                ch.value.event,
+                ch.value.reason ?? '',
+              );
+              continue;
+            }
+            for (const st of (ch.value?.statuses ?? []) as Row[]) {
+              const wamid = String(st.id ?? '');
+              const status = String(st.status ?? '');
+              if (!wamid || !['sent', 'delivered', 'read', 'failed'].includes(status)) continue;
+              const err =
+                Array.isArray(st.errors) && st.errors[0]
+                  ? `${st.errors[0].code ?? ''} ${st.errors[0].title ?? st.errors[0].message ?? ''}`.trim()
+                  : null;
+              await store.update(
+                'wa_deliveries',
+                { wamid },
+                { status, ...(err ? { error: err } : {}), updated_at: now() },
+              );
+            }
             for (const msg of (ch.value?.messages ?? []) as Row[]) {
               const from = normWaPhone(String(msg.from ?? ''));
               if (!from) continue;
@@ -153,6 +176,7 @@ export function createApp(env: AppEnv) {
                 );
               }
             }
+          }
       })(),
     );
     return c.text('ok');

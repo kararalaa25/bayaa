@@ -125,3 +125,9 @@ create table if not exists media (
   mime text not null, data text not null, created_at bigint not null
 );
 create index if not exists media_shop on media (shop_id);
+create table if not exists wa_deliveries (
+  id text primary key, shop_id text not null references shops(id) on delete cascade,
+  wamid text unique, idempotency_key text unique, template text not null, recipient text not null,
+  status text not null default 'queued', error text, created_at bigint not null, updated_at bigint not null
+);
+create index if not exists wa_deliveries_shop on wa_deliveries (shop_id, created_at desc);

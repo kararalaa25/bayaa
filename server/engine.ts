@@ -373,12 +373,36 @@ export function engine(env: Env) {
           ? { phoneId: waCh.phone_id, token: await open(env.secret, waCh.token_enc) }
           : undefined;
         const who = customer?.name || (customer?.username ? '@' + customer.username : 'زبون');
-        const title = d.handoff ? 'زبون يحتاج رد من الفريق' : 'سؤال ما عرف بيّاع جوابه';
-        const body = `${who}: ${d.unanswered || history.at(-1)?.text || ''}`.trim();
+        const status = d.handoff ? 'يحتاج رد الفريق' : 'سؤال بدون جواب';
+        const details = `${who}: ${d.unanswered || history.at(-1)?.text || ''}`.trim();
+        const orderRef = orders[0]?.num ? String(orders[0].num) : 'محادثة';
         await Promise.allSettled(
-          phones.map(p =>
-            env.wa!.sendAlert(p, title, body, creds).catch(e => console.error('wa alert', e.message)),
-          ),
+          phones.map(async p => {
+            const key = `alert:${triggerId}:${p}`;
+            const row = await store.insert('wa_deliveries', {
+              id: uid(),
+              shop_id: shop.id,
+              idempotency_key: key,
+              template: 'bayaa_complaint_update',
+              recipient: p,
+              status: 'queued',
+              created_at: now(),
+              updated_at: now(),
+            });
+            if (!row) return; // idempotent: already sent for this message
+            const res = await env.wa!.sendComplaintUpdate(p, { orderRef, status, details }, creds);
+            await store.update(
+              'wa_deliveries',
+              { id: row.id },
+              {
+                wamid: res.wamid ?? null,
+                template: res.template ?? row.template,
+                status: res.ok ? 'sent' : 'failed',
+                error: res.error ?? null,
+                updated_at: now(),
+              },
+            );
+          }),
         );
       }
     }
@@ -452,9 +476,32 @@ export function engine(env: Env) {
           ? { phoneId: waCh.phone_id, token: await open(env.secret, waCh.token_enc) }
           : undefined;
         await Promise.allSettled(
-          phones.map(p =>
-            env.wa!.sendOrder(p, order, creds).catch(e => console.error('whatsapp notify', e.message)),
-          ),
+          phones.map(async p => {
+            const key = `order:${order.id}:${p}`;
+            const row = await store.insert('wa_deliveries', {
+              id: uid(),
+              shop_id: shop.id,
+              idempotency_key: key,
+              template: 'bayaa_new_order',
+              recipient: p,
+              status: 'queued',
+              created_at: now(),
+              updated_at: now(),
+            });
+            if (!row) return; // idempotent: already sent for this order
+            const res = await env.wa!.sendOrder(p, order, creds);
+            await store.update(
+              'wa_deliveries',
+              { id: row.id },
+              {
+                wamid: res.wamid ?? null,
+                template: res.template ?? row.template,
+                status: res.ok ? 'sent' : 'failed',
+                error: res.error ?? null,
+                updated_at: now(),
+              },
+            );
+          }),
         );
       }
     }

@@ -740,21 +740,26 @@ it('supports Meta Unified login when configId is set', async () => {
   assert.equal(ref.token, 'suat-token');
 });
 
-it('sends Meta WhatsApp template for order alerts when orderTemplate is configured', async () => {
-  const { whatsapp } = await import('../server/whatsapp.js');
+it('sends Meta WhatsApp template for order alerts with retry and strict param sanitization', async () => {
+  const { whatsapp, cleanWaParam } = await import('../server/whatsapp.js');
+  assert.equal(cleanWaParam('  بغداد\n\tالكرادة   الشارع  '), 'بغداد الكرادة الشارع');
   const sent: any[] = [];
+  let attempt = 0;
   const wa = whatsapp({
     token: 't',
     phoneId: 'p1',
     appSecret: 's',
     verifyToken: 'v',
     orderTemplate: 'bayaa_new_order',
+    retryDelayMs: 1,
     f: async (_url, init) => {
+      attempt++;
+      if (attempt === 1) return new Response('rate limit', { status: 429 });
       sent.push(JSON.parse(String(init?.body ?? '{}')));
-      return Response.json({ messages: [{ id: 'wamid.1' }] });
+      return Response.json({ messages: [{ id: 'wamid.order.9' }] });
     },
   });
-  const ok = await wa.sendOrder('07701234567', {
+  const res = await wa.sendOrder('07701234567', {
     id: 'ord-9',
     num: 9,
     name: 'علي',
@@ -764,14 +769,20 @@ it('sends Meta WhatsApp template for order alerts when orderTemplate is configur
     items: [{ name: 'عطر عود', qty: 1 }],
     total: 55000,
   });
-  assert.equal(ok, true);
+  assert.equal(res.ok, true);
+  assert.equal(res.wamid, 'wamid.order.9');
+  assert.equal(attempt, 2);
   assert.equal(sent[0].type, 'template');
   assert.equal(sent[0].template.name, 'bayaa_new_order');
-  assert.equal(sent[0].template.components[1].parameters[0].payload, 'accept:ord-9');
-  assert.equal(sent[0].template.components[2].parameters[0].payload, 'reject:ord-9');
+  assert.equal(sent[0].template.language.code, 'ar');
+  assert.equal(sent[0].template.components.length, 1);
+  assert.deepEqual(
+    sent[0].template.components[0].parameters.map((p: any) => p.text),
+    ['9', 'علي (07701234567)', 'عطر عود ×1', 'بغداد - الكرادة', '55,000 د.ع'],
+  );
 });
 
-it('normalises multiple WhatsApp numbers and sends team alerts via template', async () => {
+it('normalises multiple WhatsApp numbers and sends bayaa_complaint_update template', async () => {
   const { normWaPhones, whatsapp } = await import('../server/whatsapp.js');
   assert.deepEqual(normWaPhones('07701234567، 07801234567, 07701234567'), ['9647701234567', '9647801234567']);
   const sent: any[] = [];
@@ -780,14 +791,78 @@ it('normalises multiple WhatsApp numbers and sends team alerts via template', as
     phoneId: 'p1',
     appSecret: 's',
     verifyToken: 'v',
-    alertTemplate: 'bayaa_team_alert',
+    alertTemplate: 'bayaa_complaint_update',
+    retryDelayMs: 1,
     f: async (_url, init) => {
       sent.push(JSON.parse(String(init?.body ?? '{}')));
-      return Response.json({ messages: [{ id: 'wamid.2' }] });
+      return Response.json({ messages: [{ id: 'wamid.alert.2' }] });
     },
   });
-  assert.equal(await wa.sendAlert('07801234567', 'زبون يحتاج رد من الفريق', 'علي: وصلني قياس غلط'), true);
+  const res = await wa.sendComplaintUpdate('07801234567', {
+    orderRef: '1042',
+    status: 'قيد المتابعة',
+    details: 'تأخر في التوصيل',
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.wamid, 'wamid.alert.2');
   assert.equal(sent[0].type, 'template');
-  assert.equal(sent[0].template.name, 'bayaa_team_alert');
-  assert.equal(sent[0].template.components[0].parameters[0].text, 'زبون يحتاج رد من الفريق');
+  assert.equal(sent[0].template.name, 'bayaa_complaint_update');
+  assert.deepEqual(
+    sent[0].template.components[0].parameters.map((p: any) => p.text),
+    ['1042', 'قيد المتابعة', 'تأخر في التوصيل'],
+  );
+});
+
+it('tracks WhatsApp delivery statuses (sent -> delivered -> read) via webhook', async () => {
+  const { whatsapp } = await import('../server/whatsapp.js');
+  const { hmacHex } = await import('../server/crypto.js');
+  const store = new MemoryStore();
+  const wa = whatsapp({
+    token: 't',
+    phoneId: 'p1',
+    appSecret: 'wa-sec',
+    verifyToken: 'v',
+  });
+  await store.insert('wa_deliveries', {
+    id: 'd1',
+    shop_id: 'shop-1',
+    wamid: 'wamid.track.1',
+    idempotency_key: 'order:o1:9647701234567',
+    template: 'bayaa_new_order',
+    recipient: '9647701234567',
+    status: 'sent',
+    created_at: 1,
+    updated_at: 1,
+  });
+  const jobs: Promise<unknown>[] = [];
+  const app = createApp({
+    store,
+    brain: demoBrain,
+    secret: 's',
+    baseUrl: 'http://localhost:5173',
+    background: p => void jobs.push(p),
+    wa,
+  });
+  const payload = JSON.stringify({
+    entry: [
+      {
+        changes: [
+          {
+            field: 'messages',
+            value: { statuses: [{ id: 'wamid.track.1', status: 'delivered' }] },
+          },
+        ],
+      },
+    ],
+  });
+  const sig = 'sha256=' + (await hmacHex('wa-sec', payload));
+  const r = await app.request('/api/webhooks/whatsapp', {
+    method: 'POST',
+    headers: { 'x-hub-signature-256': sig, 'content-type': 'application/json' },
+    body: payload,
+  });
+  assert.equal(r.status, 200);
+  await Promise.all(jobs);
+  const row = await store.get('wa_deliveries', { wamid: 'wamid.track.1' });
+  assert.equal(row?.status, 'delivered');
 });
