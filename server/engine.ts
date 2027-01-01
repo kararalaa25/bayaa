@@ -455,9 +455,8 @@ export function engine(env: Env) {
         conversation_id: conv.id,
         created_at: { gte: now() - 3e5 },
       });
-      if (recent.some(m => m.mid === msg.mid || (m.sender !== 'customer' && !m.mid && m.text === msg.text)))
-        return;
-      // The owner answered from the Instagram app itself: step back at once.
+      if (recent.some(m => m.mid === msg.mid || (m.sender !== 'customer' && m.text === msg.text))) return;
+      // Record a manual reply from the Instagram app, keeping AI active unless it hands over.
       await store.insert('messages', {
         id: uid(),
         shop_id: ch.shop_id,
@@ -471,7 +470,6 @@ export function engine(env: Env) {
         'conversations',
         { id: conv.id },
         {
-          ai_on: false,
           need: null,
           unread: false,
           last_at: now(),

@@ -361,7 +361,7 @@ for (const [name, make] of stores)
       await dm('اكو ضمان على الجاكيت؟', 'U4');
       assert.match(sent.at(-1)!.message.text, /ضمان شهر/);
     });
-    it('steps back when the owner replies from the Instagram app, but not at its own echo', async () => {
+    it('keeps AI automatic on Instagram app replies and ignores its own echo', async () => {
       const echo = (m: string, text: string) =>
         hook({
           entry: [
@@ -380,10 +380,10 @@ for (const [name, make] of stores)
       };
       assert.equal((await get()).ai_on, true);
       await echo('phone-1', 'آني سارة، وياك');
-      assert.equal((await get()).ai_on, false);
+      assert.equal((await get()).ai_on, true);
       const n = sent.length;
       await dm('هلو', 'U4');
-      assert.equal(sent.length, n);
+      assert.equal(sent.length, n + 1);
     });
     it('hands over a complaint', async () => {
       await dm('أريد موظف، المنتج خربان', 'U5');
