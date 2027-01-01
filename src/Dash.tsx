@@ -120,11 +120,12 @@ export function Dash() {
           </nav>
           <div className="foot">
             {ai}
-            <div>
-              {usageText(me.usage, t)}
-              <div className="meter" style={{ marginTop: 6 }}>
+            <LangSwitch />
+            <div className="usage-mini" title={usageText(me.usage, t)}>
+              <div className="meter">
                 <i style={{ width: Math.min(100, (100 * me.usage.used) / me.usage.max) + '%' }} />
               </div>
+              <small>{usageText(me.usage, t)}</small>
             </div>
           </div>
         </aside>
