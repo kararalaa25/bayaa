@@ -3,14 +3,27 @@
   "name": "bayaa",
   "main": "server/worker.ts",
   "compatibility_date": "2026-06-01",
-  "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
+  "compatibility_flags": [
+    "nodejs_compat",
+    "nodejs_compat_populate_process_env"
+  ],
+  "vars": {
+    "APP_URL": "https://bayaa.kararalkhafaji20.workers.dev",
+    "AI_MODELS": "groq/openai/gpt-oss-120b",
+    "ADMIN_EMAILS": "kararalkhafaji20@gmail.com,kararalkhafaji892@gmail.com",
+    "VAPID_PUBLIC_KEY": "BNYdFkHMT7HxDehN8aVUtMNjSgnBb5xF_ojjaZFRAIFyJ0O8ffeAbTuoM3XNQmpftX7Orr3zzcODrOglDKpfTKY"
+  },
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
   "triggers": {
-    "crons": ["*/30 * * * *"]
+    "crons": [
+      "*/30 * * * *"
+    ]
   },
   "observability": {
     "enabled": true,
