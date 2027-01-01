@@ -51,7 +51,7 @@ const DEFAULTS: Record<string, Row> = {
     owner_phone: null,
   },
   attempts: { count: 0 },
-  products: { descr: '', compare_at: null, stock: null, aliases: [], variants: [], active: true },
+  products: { descr: '', compare_at: null, stock: null, aliases: [], variants: [], images: [], active: true },
   customers: { username: null, name: null, phone: null, governorate: null, address: null },
   conversations: {
     ai_on: true,

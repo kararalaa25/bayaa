@@ -9,6 +9,7 @@ export interface Env {
   store: Store;
   brain: Brain;
   secret: string;
+  baseUrl?: string;
   ig?: Instagram;
   wa?: WhatsApp;
   waitMs?: number;
@@ -133,6 +134,42 @@ export function engine(env: Env) {
       { last_at: now(), last_text: text.slice(0, 140), last_by: sender },
     );
     return { ok: true };
+  }
+
+  async function deliverImages(conv: Row, urls: string[], sender: 'ai' | 'owner') {
+    const clean = urls.filter(Boolean).slice(0, 6);
+    if (!clean.length) return;
+    const isIg = conv.channel === 'instagram';
+    const age = now() - conv.last_in_at;
+    if (isIg && age > WINDOW && (sender === 'ai' || age > 7 * DAY)) return;
+    const ch = isIg ? await store.get('channels', { shop_id: conv.shop_id }) : null;
+    if (isIg && (!ch || !env.ig)) return;
+    const customer = isIg ? await store.get('customers', { id: conv.customer_id }) : null;
+    const token = isIg ? await open(env.secret, ch!.token_enc) : '';
+    const base = (env.baseUrl ?? '').replace(/\/$/, '');
+    for (const raw of clean) {
+      const full = raw.startsWith('/') ? (base ? base + raw : '') : raw;
+      const id = uid();
+      await store.insert('messages', {
+        id,
+        shop_id: conv.shop_id,
+        conversation_id: conv.id,
+        sender,
+        text: '',
+        image: raw,
+        status: isIg ? 'sending' : 'ok',
+        created_at: now(),
+      });
+      if (isIg && full) {
+        try {
+          const r = await env.ig!.sendImage(token, ch!.ig_id, customer!.ig_id, full, age > WINDOW);
+          await store.update('messages', { id }, { status: 'ok', mid: r.message_id ?? null });
+        } catch (e: any) {
+          await store.update('messages', { id }, { status: 'failed' });
+          console.error('send image failed', e.message);
+        }
+      }
+    }
   }
 
   /** One customer counts once a month, however long the chat. */
@@ -332,6 +369,12 @@ export function engine(env: Env) {
     if (sent.error === 'send') {
       await store.update('conversations', { id: convId }, { answered_id: '' });
       throw new Error('Instagram did not take the reply');
+    }
+    if (d.send_images?.length) {
+      const imgs = [
+        ...new Set(d.send_images.flatMap(pid => products.find(p => p.id === pid)?.images ?? [])),
+      ] as string[];
+      if (imgs.length) await deliverImages(fresh, imgs, 'ai');
     }
     if (!sent.ok) await store.update('conversations', { id: convId }, { need: 'error', unread: true });
     if (patch.need)

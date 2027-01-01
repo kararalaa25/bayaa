@@ -163,6 +163,12 @@ export function instagram(c: IgConfig) {
         message: { text },
         ...(human ? { messaging_type: 'MESSAGE_TAG', tag: 'HUMAN_AGENT' } : {}),
       }),
+    sendImage: (token: string, igId: string, to: string, url: string, human = false) =>
+      post(token, `${igId}/messages`, {
+        recipient: { id: to },
+        message: { attachment: { type: 'image', payload: { url, is_reusable: true } } },
+        ...(human ? { messaging_type: 'MESSAGE_TAG', tag: 'HUMAN_AGENT' } : {}),
+      }),
     sendCard: (
       token: string,
       igId: string,

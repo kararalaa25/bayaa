@@ -79,6 +79,8 @@ export interface Decision {
   unanswered: string | null;
   /** Customer is upset, asks for a person, or the matter needs the owner. */
   handoff: boolean;
+  /** Product IDs whose saved photos should be sent right after the reply. */
+  send_images?: string[];
   order: {
     items: { product_id: string; variant: string | null; qty: number }[];
     name: string | null;

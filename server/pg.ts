@@ -2,7 +2,7 @@ import postgres from 'postgres';
 import type { Store, Where } from './store.js';
 import type { Row } from './types.js';
 
-const JSON_COLS = new Set(['info', 'aliases', 'variants', 'draft', 'items', 'sub']);
+const JSON_COLS = new Set(['info', 'aliases', 'variants', 'images', 'draft', 'items', 'sub']);
 
 export function pgStore(url: string): Store & { end(): Promise<void> } {
   const cleanUrl = url.replace(/([?&])channel_binding=require(&|$)/, (_, a, b) => (b ? a : ''));

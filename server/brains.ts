@@ -305,6 +305,14 @@ export const demoBrain: Brain = async ({ history, ctx }) => {
     };
   if (has('بوت', 'روبوت', 'bot'))
     return fin('إي، آني المساعد الآلي للمتجر، والفريق يتابع وياي ويكدر يرد بأي وقت 🌷');
+  if (has('صور', 'صوره', 'صورة', 'مكونات', 'نوتات', 'photo', 'pic', 'image', 'notes')) {
+    const target = p?.images?.length ? p : products.find((x: Row) => x.images?.length);
+    if (target)
+      return {
+        ...fin(`تدلل، هاي صور ${target.name} 🌷`),
+        send_images: [target.id],
+      };
+  }
   const faq = faqs.find((f: Row) => {
     const w = words(f.question);
     return w.filter(x => tw.includes(strip(x))).length >= Math.max(1, Math.ceil(w.length * 0.5));

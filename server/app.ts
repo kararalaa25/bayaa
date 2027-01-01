@@ -192,6 +192,18 @@ export function createApp(env: AppEnv) {
   });
 
   /** Browsers send Origin on writes; one from another site is refused. */
+  app.get('/api/media/:id', async c => {
+    const m = await store.get('media', { id: c.req.param('id') });
+    if (!m) return c.text('Not found', 404);
+    const bytes = Uint8Array.from(Buffer.from(m.data, 'base64'));
+    return new Response(bytes, {
+      headers: {
+        'content-type': m.mime,
+        'cache-control': 'public, max-age=31536000, immutable',
+      },
+    });
+  });
+
   app.use('/api/*', async (c, next) => {
     const o = c.req.header('origin');
     if (
@@ -750,9 +762,24 @@ export function createApp(env: AppEnv) {
   });
 
   /** ---------- Products ---------- */
+  const MIME_OK = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  app.post('/api/media', async c => {
+    const b = await body(c);
+    const mime = String(b.mime ?? '');
+    const data = String(b.data ?? '').replace(/^data:[^;]+;base64,/, '');
+    if (!MIME_OK.has(mime) || !data || data.length > 2_000_000) return fail(c, 'media');
+    const id = uid();
+    await store.insert('media', { id, shop_id: c.get('shop').id, mime, data, created_at: now() });
+    return c.json({ id, url: '/api/media/' + id });
+  });
   const product = (b: Row) => {
     const price = int(b.price);
     if (!str(b.name) || !price) return null;
+    const rawImgs = Array.isArray(b.images) ? b.images : [];
+    const images = rawImgs
+      .map((u: any) => String(u ?? '').trim())
+      .filter(u => u.startsWith('/api/media/') || /^https:\/\//.test(u))
+      .slice(0, 8);
     return {
       name: str(b.name, 120),
       descr: str(b.descr, 1500),
@@ -761,6 +788,7 @@ export function createApp(env: AppEnv) {
       stock: int(b.stock),
       aliases: list(b.aliases),
       variants: list(b.variants),
+      images,
       active: b.active !== false,
     };
   };

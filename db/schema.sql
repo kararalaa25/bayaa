@@ -119,3 +119,9 @@ create table if not exists fb_channels (
   page_id text not null unique, page_name text not null, token_enc text not null,
   status text not null default 'ok', created_at bigint not null
 );
+alter table products add column if not exists images jsonb not null default '[]';
+create table if not exists media (
+  id text primary key, shop_id text not null references shops(id) on delete cascade,
+  mime text not null, data text not null, created_at bigint not null
+);
+create index if not exists media_shop on media (shop_id);

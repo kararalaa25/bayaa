@@ -5,19 +5,64 @@ import { api, here, useT, useAct, useData, num, Money, useMe, Loading, Empty, Re
 import { Head } from '../components/common';
 import { parseRows } from '../parse';
 
+async function shrinkImage(file: File): Promise<{ mime: string; data: string }> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = url;
+    });
+    const max = 1200;
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * scale));
+    c.height = Math.max(1, Math.round(img.height * scale));
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+    const dataUrl = c.toDataURL('image/jpeg', 0.82);
+    return { mime: 'image/jpeg', data: dataUrl.split(',')[1] ?? '' };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function Products() {
   const { t } = useT(),
     { reload } = useMe(),
     act = useAct(),
     d = useData<Row[]>('/products'),
     [edit, setEdit] = useState<Row | null>(null),
+    [imgs, setImgs] = useState<string[]>([]),
+    [up, setUp] = useState(false),
     [paste, setPaste] = useState(false),
     [q, setQ] = useState('');
+  const openEdit = (p: Row) => {
+    setEdit(p);
+    setImgs(Array.isArray(p.images) ? p.images : []);
+  };
   const after = () => {
     setEdit(null);
+    setImgs([]);
     setPaste(false);
     void d.load();
     reload();
+  };
+  const uploadFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setUp(true);
+    try {
+      const room = Math.max(0, 8 - imgs.length);
+      const added: string[] = [];
+      for (const f of Array.from(files).slice(0, room)) {
+        const { mime, data } = await shrinkImage(f);
+        const r = await api('/media', 'POST', { mime, data });
+        if (r?.url) added.push(r.url);
+      }
+      if (added.length) setImgs(x => [...x, ...added].slice(0, 8));
+    } finally {
+      setUp(false);
+    }
   };
   if (!d.data) return <Loading error={d.error} />;
   const rows = d.data.filter(p => !q || p.name.includes(q));
@@ -25,7 +70,7 @@ export function Products() {
     <>
       <Head title={t('المنتجات', 'Products')}>
         <button onClick={() => setPaste(true)}>{t('ألصق قائمة', 'Paste a list')}</button>
-        <button className="primary" onClick={() => setEdit({})}>
+        <button className="primary" onClick={() => openEdit({})}>
           {t('منتج جديد', 'New product')}
         </button>
       </Head>
@@ -69,6 +114,9 @@ export function Products() {
                   <td>
                     <strong>{p.name}</strong>
                     {!p.active && <span className="tag"> {t('مخفي', 'Hidden')}</span>}
+                    {p.images?.length > 0 && (
+                      <span className="tag"> {t(`${p.images.length} صور`, `${p.images.length} photos`)}</span>
+                    )}
                     <div className="mute">{p.variants.join('، ')}</div>
                   </td>
                   <td>
@@ -86,7 +134,7 @@ export function Products() {
                     )}
                   </td>
                   <td>
-                    <button className="quiet" onClick={() => setEdit(p)}>
+                    <button className="quiet" onClick={() => openEdit(p)}>
                       {t('تعديل', 'Edit')}
                     </button>
                   </td>
@@ -107,6 +155,7 @@ export function Products() {
               e.preventDefault();
               const b: Row = Object.fromEntries(new FormData(e.currentTarget));
               b.active = b.active === 'on';
+              b.images = imgs;
               if (
                 await act(
                   () => api('/products' + (edit.id ? '/' + edit.id : ''), edit.id ? 'PUT' : 'POST', b),
@@ -154,6 +203,49 @@ export function Products() {
               {t('الوصف', 'Description')}
               <textarea name="descr" defaultValue={edit.descr} />
             </label>
+            <div className="stack" style={{ gap: 8 }}>
+              <label>
+                {t('صور المنتج والمكونات', 'Product & ingredients photos')}
+                <small>
+                  {t(
+                    'تنرسل تلقائياً للزبون إذا سأل عن الصور أو المكونات (لحد 8 صور).',
+                    'Sent automatically when a customer asks for photos or ingredients (up to 8).',
+                  )}
+                </small>
+              </label>
+              {imgs.length > 0 && (
+                <div className="thumbs">
+                  {imgs.map((u, i) => (
+                    <span key={u + i} className="thumb">
+                      <img src={u} alt="" />
+                      <button
+                        type="button"
+                        aria-label={t('حذف الصورة', 'Remove photo')}
+                        onClick={() => setImgs(x => x.filter((_, j) => j !== i))}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {imgs.length < 8 && (
+                <label className={'btn' + (up ? ' busy' : '')} style={{ width: 'fit-content' }}>
+                  {up ? t('جاري الرفع…', 'Uploading…') : t('إضافة صور', 'Add photos')}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={up}
+                    style={{ display: 'none' }}
+                    onChange={e => {
+                      void uploadFiles(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
+            </div>
             <label className="row" style={{ display: 'flex' }}>
               <input type="checkbox" name="active" defaultChecked={edit.active !== false} />
               {t('معروض للبيع', 'On sale')}

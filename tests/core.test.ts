@@ -327,6 +327,27 @@ for (const [name, make] of stores)
       await call('a', 'POST', `/api/orders/${o.id}/move`, { status: 'returned' });
       assert.equal((await call('a', 'GET', '/api/products')).data[0].stock, 1);
     });
+    it('uploads product photos and sends them on Instagram when a customer asks', async () => {
+      const up = await call('a', 'POST', '/api/media', {
+        mime: 'image/jpeg',
+        data: Buffer.from('fake-jpeg-bytes').toString('base64'),
+      });
+      assert.equal(up.status, 200);
+      assert.match(up.data.url, /^\/api\/media\//);
+      const fetched = await app.request(up.data.url);
+      assert.equal(fetched.status, 200);
+      assert.equal(fetched.headers.get('content-type'), 'image/jpeg');
+      const [prod] = (await call('a', 'GET', '/api/products')).data;
+      assert.equal(
+        (await call('a', 'PUT', '/api/products/' + prod.id, { ...prod, images: [up.data.url] })).status,
+        200,
+      );
+      const before = sent.length;
+      await dm('ممكن صور ومكونات الجاكيت؟', 'U1');
+      const imgMsg = sent.slice(before).find(m => m.message?.attachment?.type === 'image');
+      assert.ok(imgMsg);
+      assert.equal(imgMsg.message.attachment.payload.url, 'http://localhost:5173' + up.data.url);
+    });
     it('ignores a repeated delivery, and counts a customer once', async () => {
       const n = sent.length,
         ev = {
