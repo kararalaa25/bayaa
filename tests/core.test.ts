@@ -649,3 +649,68 @@ it('starts on a new computer with a freshly made .env, where most lines are blan
     process.env = saved;
   }
 });
+
+it('shows a newly signed-up user their own empty shop even when demo mode is on', async () => {
+  const { seed } = await import('../server/seed.js');
+  const store = new MemoryStore();
+  const demoUser = await seed(store);
+  const app = createApp({ store, brain: demoBrain, secret: 's', baseUrl: 'http://localhost:5173', demoUser });
+  const demoMe = (await (await app.request('/api/me')).json()) as Row;
+  assert.equal(demoMe.demo, true);
+  const up = await app.request('/api/auth/signup', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Ali',
+      shop: 'متجر علي',
+      email: 'ali@example.com',
+      password: 'password123',
+    }),
+  });
+  assert.equal(up.status, 200);
+  const cookie = up.headers.get('set-cookie')?.split(';')[0] ?? '';
+  const me = (await (await app.request('/api/me', { headers: { cookie } })).json()) as Row;
+  assert.equal(me.user.email, 'ali@example.com');
+  assert.equal(me.shop.name, 'متجر علي');
+  assert.equal(me.demo, false);
+  const prods = (await (await app.request('/api/products', { headers: { cookie } })).json()) as Row[];
+  assert.equal(prods.length, 0);
+});
+
+it('supports Meta Unified login when configId is set', async () => {
+  const calls: string[] = [];
+  const ig = instagram({
+    appId: 'app-1',
+    appSecret: 'sec-1',
+    verifyToken: 'ver-1',
+    configId: 'cfg-99',
+    redirectUri: 'https://bayaa.example/api/instagram/callback',
+    f: async url => {
+      const u = String(url);
+      calls.push(u);
+      if (u.includes('/oauth/access_token')) return Response.json({ access_token: 'suat-token' });
+      if (u.includes('/debug_token'))
+        return Response.json({
+          data: {
+            user_id: 'sys-1',
+            granular_scopes: [{ scope: 'instagram_basic', target_ids: ['ig-777'] }],
+          },
+        });
+      if (u.includes('/ig-777?')) return Response.json({ id: 'ig-777', username: 'nakhla.iq' });
+      if (u.includes('/subscribed_apps')) return Response.json({ success: true });
+      throw new Error('unexpected url: ' + u);
+    },
+  });
+  const login = new URL(ig.loginUrl('st-1'));
+  assert.equal(login.hostname, 'www.facebook.com');
+  assert.equal(login.searchParams.get('config_id'), 'cfg-99');
+  assert.equal(login.searchParams.get('state'), 'st-1');
+  const ch = await ig.connect('code-1#_');
+  assert.equal(ch.igId, 'ig-777');
+  assert.equal(ch.username, 'nakhla.iq');
+  assert.equal(ch.token, 'suat-token');
+  assert.ok(ch.expiresAt > Date.now() + 365 * 864e5);
+  assert.ok(calls.some(u => u.includes('graph.facebook.com/v27.0/ig-777/subscribed_apps')));
+  const ref = await ig.refresh('suat-token');
+  assert.equal(ref.token, 'suat-token');
+});

@@ -6,8 +6,10 @@ import { pgStore } from './pg.js';
 import { MemoryStore } from './store.js';
 import { seed } from './seed.js';
 
-export async function fromEnv(background?: AppEnv['background']) {
-  const e = process.env;
+export async function fromEnv(
+  background?: AppEnv['background'],
+  e: Record<string, string | undefined> = process.env,
+) {
   const prod = e.NODE_ENV === 'production' || !!e.VERCEL;
   if (prod)
     for (const k of ['DATABASE_URL', 'APP_SECRET', 'APP_URL', 'CRON_SECRET'])
@@ -57,6 +59,7 @@ export async function fromEnv(background?: AppEnv['background']) {
             appId: e.IG_APP_ID,
             appSecret: e.IG_APP_SECRET,
             verifyToken: e.IG_VERIFY_TOKEN,
+            configId: e.IG_CONFIG_ID || undefined,
             redirectUri: `${baseUrl}/api/instagram/callback`,
           })
         : undefined,

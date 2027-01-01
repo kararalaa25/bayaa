@@ -45,7 +45,7 @@ export function createApp(env: AppEnv) {
   ) => c.json({ error, ...extra }, status);
 
   app.onError((e, c) => {
-    console.error(e);
+    console.error('api error:', e instanceof Error ? e.message : String(e), e);
     return c.json({ error: 'server' }, 500);
   });
 
@@ -226,12 +226,10 @@ export function createApp(env: AppEnv) {
   });
 
   app.use('/api/*', async (c, next) => {
-    let userId = env.demoUser;
-    if (!userId) {
-      const t = getCookie(c, 'sid');
-      userId =
-        t && (await store.get('sessions', { id: await sha256(t), expires_at: { gte: now() } }))?.user_id;
-    }
+    const t = getCookie(c, 'sid');
+    const userId =
+      (t && (await store.get('sessions', { id: await sha256(t), expires_at: { gte: now() } }))?.user_id) ||
+      env.demoUser;
     const user = userId && (await store.get('users', { id: userId }));
     const m = user && (await store.get('members', { user_id: user.id }));
     if (!user || !m) return fail(c, 'auth', 401);
@@ -424,7 +422,7 @@ export function createApp(env: AppEnv) {
       usage: usage(s),
       setup: setup(s, products, channel, !!test),
       can_connect: !!ig,
-      demo: !!env.demoUser,
+      demo: !!env.demoUser && u.id === env.demoUser,
       admin: isAdmin(c),
       push_key: env.pushKey ?? null,
       contact: env.contact ?? null,
