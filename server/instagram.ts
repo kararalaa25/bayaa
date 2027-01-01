@@ -48,6 +48,7 @@ export function instagram(c: IgConfig) {
             redirect_uri: c.redirectUri,
             config_id: c.configId!,
             response_type: 'code',
+            prompt: 'login',
             state,
           })
         : 'https://www.instagram.com/oauth/authorize?' +

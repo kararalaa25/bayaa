@@ -11,6 +11,8 @@
     "APP_URL": "https://bayaa.kararalkhafaji20.workers.dev",
     "AI_MODELS": "groq/openai/gpt-oss-120b",
     "ADMIN_EMAILS": "kararalkhafaji20@gmail.com,kararalkhafaji892@gmail.com",
+    "CONTACT_WHATSAPP": "9647707185597",
+    "VAPID_SUBJECT": "mailto:kararalkhafaji20@gmail.com",
     "VAPID_PUBLIC_KEY": "BNYdFkHMT7HxDehN8aVUtMNjSgnBb5xF_ojjaZFRAIFyJ0O8ffeAbTuoM3XNQmpftX7Orr3zzcODrOglDKpfTKY"
   },
   "assets": {
